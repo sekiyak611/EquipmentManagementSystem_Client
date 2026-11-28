@@ -63,16 +63,33 @@ function readXsrfToken(): string | null {
   return found ? decodeURIComponent(found.substring('XSRF-TOKEN='.length)) : null;
 }
 
+/** 合言葉を受け取っている最中の GET /api/health。受け取り終わるまで、すべての呼び出しがこれを待つ（下の説明） */
+let xsrfRequest: Promise<void> | null = null;
+
 /**
  * 合言葉を用意する。クッキーがまだなければ、GET /api/health を呼んで受け取る。
  * 開発中は画面を Vite が配るので、最初はクッキーがないため（common.md 11.8 の3）。
+ *
+ * 受け取るのは、同時に1回だけにし、その間は、GET も含めて、ほかの呼び出しを出さずに待たせる（障害 ZPOP-443）。
+ * Server は、クッキーがないリクエストごとに別の合言葉を作ってクッキーで渡すため、同時に出た別の呼び出し
+ * （例：画面を開いたときのログイン確認 A-03）の応答が、後からクッキーを上書きすると、POST に付けた合言葉と
+ * クッキーが食い違って 403 になることがあったため。
  */
 async function ensureXsrfToken(): Promise<string | null> {
   const token = readXsrfToken();
   if (token) {
     return token;
   }
-  await fetch('/api/health', { credentials: 'same-origin' });
+  if (!xsrfRequest) {
+    xsrfRequest = fetch('/api/health', { credentials: 'same-origin' })
+      .then(() => undefined)
+      // つながらないときは、ここでは投げない。続く本来の呼び出しが、つながらない（status 0）エラーになる
+      .catch(() => undefined)
+      .finally(() => {
+        xsrfRequest = null;
+      });
+  }
+  await xsrfRequest;
   return readXsrfToken();
 }
 
@@ -87,11 +104,10 @@ export type RequestOptions = {
 
 async function request<T>(method: string, path: string, body?: unknown, options?: RequestOptions): Promise<T> {
   const headers: Record<string, string> = { Accept: 'application/json' };
-  if (method !== 'GET') {
-    const token = await ensureXsrfToken();
-    if (token) {
-      headers['X-XSRF-TOKEN'] = token;
-    }
+  // GET も、合言葉を受け取る間は待つ（合言葉は、POST・PUT・DELETE のときだけ付ける）
+  const token = await ensureXsrfToken();
+  if (method !== 'GET' && token) {
+    headers['X-XSRF-TOKEN'] = token;
   }
   let payload: BodyInit | undefined;
   if (body instanceof FormData) {
