@@ -35,8 +35,9 @@ test('ないアドレスでは「ページが見つかりません。」。「�
   // ヘッダーは残る
   await expect(page.getByRole('banner').getByRole('link', { name: '備品管理' })).toBeVisible();
   await page.getByRole('link', { name: '最初の画面へ' }).click();
-  await expect(page).toHaveURL('/');
-  await expect(page.getByTestId('top-placeholder')).toBeVisible();
+  // 総務の最初の画面は備品一覧（/ を開くと /equipment に移る）
+  await expect(page).toHaveURL('/equipment');
+  await expect(page.getByRole('heading', { name: '備品一覧' })).toBeVisible();
 });
 
 test('ログインしていなくても、ないアドレスでは「ページが見つかりません。」', async ({ page }) => {

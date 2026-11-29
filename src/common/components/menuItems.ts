@@ -17,5 +17,7 @@ export type MenuItemDef = {
 
 export const MENU_ITEMS: MenuItemDef[] = [
   { label: '自分の備品', path: '/my-equipment', permission: 'LOAN_SELF' },
+  // 社員全員が使う画面。権限項目は要らない（S-07 の10章 No.19）
+  { label: '備品一覧', path: '/equipment', permission: null },
   { label: '種別管理', path: '/categories', permission: 'CATEGORY_MANAGE' },
 ];

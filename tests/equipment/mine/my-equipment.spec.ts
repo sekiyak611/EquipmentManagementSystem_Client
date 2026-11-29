@@ -757,8 +757,16 @@ test.describe('S-05 自分の備品：権限とメニュー', () => {
     await withoutPermissions(page, ['LOAN_SELF']);
     await page.goto('/');
     await expect(page.getByTestId('top-placeholder')).toBeVisible();
-    await expect(page.getByRole('link', { name: '自分の備品' })).toHaveCount(0);
-    // スマートフォンの「≡」は、開ける画面がなければ出ない
-    await expect(page.getByRole('button', { name: 'メニュー' })).toHaveCount(0);
+    // 備品一覧（S-07）は、ログインしていれば全員が開ける。そのため、開ける画面は「備品一覧」だけになる
+    const isMobile = (page.viewportSize()?.width ?? 1280) < 600;
+    if (isMobile) {
+      // スマートフォンの「≡」は出る。開くと「備品一覧」だけで、「自分の備品」はない
+      await page.getByRole('button', { name: 'メニュー' }).click();
+      await expect(page.getByRole('menuitem', { name: '備品一覧' })).toBeVisible();
+      await expect(page.getByRole('menuitem', { name: '自分の備品' })).toHaveCount(0);
+    } else {
+      await expect(page.getByRole('link', { name: '備品一覧' })).toBeVisible();
+      await expect(page.getByRole('link', { name: '自分の備品' })).toHaveCount(0);
+    }
   });
 });

@@ -9,8 +9,9 @@ test('ヘッダーに「備品管理」が出て、押すとトップに戻る',
   const title = page.getByRole('banner').getByRole('link', { name: '備品管理' });
   await expect(title).toBeVisible();
   await title.click();
-  await expect(page).toHaveURL('/');
-  await expect(page.getByTestId('top-placeholder')).toBeVisible();
+  // 総務の最初の画面は備品一覧（/ を開くと /equipment に移る）
+  await expect(page).toHaveURL('/equipment');
+  await expect(page.getByRole('heading', { name: '備品一覧' })).toBeVisible();
 });
 
 test('横にスクロールしなくても使える', async ({ page }) => {
