@@ -130,10 +130,10 @@ test('目のマークを押すとパスワードの文字が出て、もう一�
   await expect(password).toHaveAttribute('type', 'password');
 });
 
-test('ログインすると最初の画面（/）に移り、ヘッダーに氏名が出る', async ({ page }) => {
+test('ログインすると最初の画面に移り、ヘッダーに氏名が出る（総務は備品一覧 /equipment）', async ({ page }) => {
   await loginAs(page, 'soumu');
-  await expect(page).toHaveURL('/');
-  await expect(page.getByTestId('top-placeholder')).toBeVisible();
+  await expect(page).toHaveURL('/equipment');
+  await expect(page.getByRole('heading', { name: '備品一覧' })).toBeVisible();
 });
 
 test('Enter でもログインできる', async ({ page }) => {
@@ -151,11 +151,11 @@ test('ログインしたあとは、最初に開こうとした画面（redirect
 });
 
 for (const redirect of ['%2F%2Fexample.com', '%2F%5Cexample.com', '%2F%09%2Fexample.com', 'https%3A%2F%2Fexample.com']) {
-  test(`redirect がほかのサイトを指していれば使わず、最初の画面（/）に移る（${redirect}）`, async ({ page }) => {
+  test(`redirect がほかのサイトを指していれば使わず、最初の画面に移る（${redirect}）`, async ({ page }) => {
     await page.goto(`/login?redirect=${redirect}`);
     await fillAndLogin(page, DEV_USERS.soumu.email, DEV_PASSWORD);
-    await expect(page).toHaveURL('/');
-    await expect(page.getByTestId('top-placeholder')).toBeVisible();
+    await expect(page).toHaveURL('/equipment');
+    await expect(page.getByRole('heading', { name: '備品一覧' })).toBeVisible();
   });
 }
 
@@ -166,11 +166,11 @@ test('ログインしている人がログイン画面を開くと、最初の�
   await expect(page).toHaveURL('/my-equipment');
 });
 
-test('総務がログイン画面を開くと、最初の画面（/）に移る（S-07 ができるまでは仮の画面）', async ({ page }) => {
+test('総務がログイン画面を開くと、最初の画面（備品一覧 /equipment）に移る', async ({ page }) => {
   await loginAs(page, 'soumu');
   await page.goto('/login');
-  await expect(page).toHaveURL('/');
-  await expect(page.getByTestId('top-placeholder')).toBeVisible();
+  await expect(page).toHaveURL('/equipment');
+  await expect(page.getByRole('heading', { name: '備品一覧' })).toBeVisible();
 });
 
 test('ログイン画面と、ログインしたあとの画面は、横にスクロールしなくても使える', async ({ page }) => {

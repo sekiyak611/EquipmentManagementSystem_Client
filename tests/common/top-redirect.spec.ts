@@ -26,9 +26,9 @@ test('移ったあと、ブラウザの「戻る」で / に戻って、また�
   await expect(page).toHaveURL('/no-such-page');
 });
 
-test('総務（homePage が EQUIPMENT_LIST）は、S-07 ができるまで、/ の仮の画面のまま', async ({ page }) => {
+test('総務（homePage が EQUIPMENT_LIST）が / を開くと、/equipment（S-07 備品一覧）に移る', async ({ page }) => {
   await loginAs(page, 'soumu');
   await page.goto('/');
-  await expect(page).toHaveURL('/');
-  await expect(page.getByTestId('top-placeholder')).toBeVisible();
+  await expect(page).toHaveURL('/equipment');
+  await expect(page.getByRole('heading', { name: '備品一覧' })).toBeVisible();
 });

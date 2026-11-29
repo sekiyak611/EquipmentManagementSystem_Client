@@ -20,6 +20,7 @@ export async function fillAndLogin(page: Page, email: string, password: string):
 /**
  * ログインしたあとの最初の画面が出て、読み込みが終わるまで待つ。
  * 一般社員は、最初の画面（/）が /my-equipment に移り、一覧（B-01）を読む（ZPOP-442）。
+ * 総務は、最初の画面（/）が /equipment（S-07）に移り、一覧（C-01）を読む（ZPOP-346）。
  * その読み込みの途中でテストが先へ進むと、クッキーの読み取りや、API の偽物の差し替えと重なるため。
  * 画面の状態（見出しが出て、読み込み中の印が消える）で待つ。networkidle は、開発用のサーバー（Vite）のつなぎっぱなしの
  * 通信があると、いつまでも成り立たないので使わない。
@@ -29,6 +30,10 @@ export async function waitForFirstScreen(page: Page, user: keyof typeof DEV_USER
     await expect(page).toHaveURL('/my-equipment');
     await expect(page.getByRole('heading', { name: '自分の備品' })).toBeVisible();
     await expect(page.getByTestId('my-equipment-loading')).toHaveCount(0);
+  } else {
+    await expect(page).toHaveURL('/equipment');
+    await expect(page.getByRole('heading', { name: '備品一覧' })).toBeVisible();
+    await expect(page.getByTestId('equipment-loading')).toHaveCount(0);
   }
 }
 
