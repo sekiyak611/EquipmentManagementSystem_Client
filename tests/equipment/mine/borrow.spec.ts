@@ -28,6 +28,8 @@ const CATEGORIES = [
   { id: 3, name: 'マウス' },
 ];
 const PAGE_SIZE = 20;
+/** 返却予定日が今日以降でないときの文（画面設計 4章）。サーバーの 400 の文も同じ */
+const DUE_ON_MESSAGE = '返却予定日は今日以降の日付を入力してください';
 
 /** 備品1件（n 番目）。種別は PC、メーカーとモデルだけで、仕様はなし */
 function equip(n: number, overrides: Partial<Available> = {}): Available {
@@ -79,6 +81,8 @@ type Mock = {
   loanGate: Promise<void> | null;
   /** true なら、借りる送信がつながらない */
   networkDown: boolean;
+  /** true なら、B-05（一覧を読む）がつながらない */
+  listNetworkDown: boolean;
 };
 
 function respond(route: Route, reply: Reply | null, data: unknown, successStatus = 200) {
@@ -103,6 +107,7 @@ async function mockBorrow(page: Page, all: Available[]): Promise<Mock> {
     loanReply: null,
     loanGate: null,
     networkDown: false,
+    listNetworkDown: false,
   };
   let borrowed: Available | null = null;
 
@@ -114,6 +119,10 @@ async function mockBorrow(page: Page, all: Available[]): Promise<Mock> {
     const params = new URL(route.request().url()).searchParams;
     const query: Query = { keyword: params.get('keyword'), categoryId: params.get('categoryId'), page: params.get('page') };
     mock.queries.push(query);
+    if (mock.listNetworkDown) {
+      await route.abort('failed');
+      return;
+    }
     await mock.listGate?.(query);
     const keyword = (query.keyword ?? '').toLowerCase();
     const categoryName = CATEGORIES.find((c) => String(c.id) === query.categoryId)?.name;
@@ -221,11 +230,40 @@ async function expectError(page: Page, text: string) {
   await expect(bar(page)).toHaveAttribute('role', 'alert');
 }
 
-/** 日本時間の今日から n 日あとを「2026-11-25」の形で */
+/** 日本時間の今日から n 日あとを「2026-11-25」の形で（日本は夏時間がないので、24時間ずつ足してよい） */
 function japanDate(plusDays = 0): string {
-  const now = new Date(Date.now() + 9 * 60 * 60 * 1000 + plusDays * 24 * 60 * 60 * 1000);
-  return now.toISOString().slice(0, 10);
+  return new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Tokyo' }).format(new Date(Date.now() + plusDays * 24 * 60 * 60 * 1000));
 }
+
+/**
+ * 全角の空白と半角の空白を見分けて、文字そのままで比べるための正規表現。
+ * toContainText・toHaveText に文字列を渡すと、空白が半角1個にそろえられて比べられる（全角の空白も半角と同じになる）ため、
+ * 設計が決めている空白の種類（全角か半角か）を確かめるときは、正規表現にする。whole を付けると、全体が一致する場合だけ通る。
+ */
+function literal(text: string, whole = false): RegExp {
+  const body = text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(whole ? `^${body}$` : body);
+}
+
+/** 時間を止めるテストのとき、React の処理（描き直し・useEffect）が済むまで待つ。止めていると、時計に頼った待ちができないため */
+async function settle(page: Page) {
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        const channel = new MessageChannel();
+        channel.port1.onmessage = () => resolve();
+        channel.port2.postMessage(0);
+      }),
+  );
+}
+
+/** 画面を開いたあとで、時間を止める。タイマー（0.4秒の待ちなど）は、page.clock.runFor で進めたときだけ動く */
+async function freezeClock(page: Page) {
+  await page.clock.pauseAt(Date.now() + 60_000);
+}
+
+/** n 件の備品（管理番号は A001 から順に） */
+const many = (count: number) => Array.from({ length: count }, (_, i) => equip(i + 1));
 
 async function chooseCategory(page: Page, name: string) {
   await categorySelect(page).click();
@@ -240,7 +278,7 @@ async function openDialog(page: Page, managementNo: string) {
 }
 
 test.describe('S-06 備品を借りる：表示', () => {
-  test('開くと、見出し・「< 自分の備品に戻る」・探す条件（キーワード・種別「すべて」）・件数・備品が出る。K-01 と B-05 を1回ずつ、条件なしで読む', async ({ page }) => {
+  test('開くと、見出し・「< 自分の備品に戻る」・探す条件（キーワード・種別「すべて」）・件数・備品が出る。K-01 と B-05 を、条件なしの1ページ目で読む（開発用の画面は、最初に2回読むことがある）', async ({ page }) => {
     const mock = await openBorrow(page, [equip(1), equip(2), equip(3)]);
     await expect(page.getByRole('button', { name: '< 自分の備品に戻る' })).toBeVisible();
     await expect(keywordBox(page)).toHaveAttribute('placeholder', '管理番号・メーカー・モデルで探す');
@@ -251,6 +289,8 @@ test.describe('S-06 備品を借りる：表示', () => {
     // 開発用の画面は、最初に2回呼ぶことがある。2回呼んでも、同じ条件（条件なし・1ページ目）だけ
     expect(mock.categoryGets).toBeGreaterThanOrEqual(1);
     expect(mock.categoryGets).toBeLessThanOrEqual(2);
+    expect(mock.initialQueries).toBeGreaterThanOrEqual(1);
+    expect(mock.initialQueries).toBeLessThanOrEqual(2);
     expect(new Set(mock.queries.map((q) => JSON.stringify(q)))).toEqual(
       new Set([JSON.stringify({ keyword: null, categoryId: null, page: '1' })]),
     );
@@ -262,9 +302,9 @@ test.describe('S-06 備品を借りる：表示', () => {
     await expect(page.getByRole('option')).toHaveText(['すべて', 'PC', 'モニター', 'マウス']);
   });
 
-  test('備品1件：管理番号・種別、メーカー・モデル、仕様（値があるものだけ「 / 」でつなぐ）、「借りる」。並びは API が返した順のまま', async ({ page }) => {
+  test('備品1件：管理番号・種別（間は全角の空白）、メーカー・モデル（間は半角の空白）、仕様（値があるものだけ「 / 」でつなぐ）、「借りる」。並びは API が返した順のまま（管理番号の順に並べ直さない）', async ({ page }) => {
+    // API が返す順は、A015 → A003（管理番号の順ではない）。画面が並べ直すと、順が変わる
     await openBorrow(page, [
-      equip(3),
       equip(15, {
         categoryName: 'モニター',
         maker: 'EIZO',
@@ -274,20 +314,21 @@ test.describe('S-06 備品を借りる：表示', () => {
         heightAdjustable: true,
         pivot: true,
       }),
+      equip(3),
     ]);
-    const first = card(page, 'A003');
-    await expect(first).toContainText('A003　PC');
-    await expect(first).toContainText('Lenovo ThinkPad X3');
+    const second = card(page, 'A003');
+    await expect(second).toContainText(literal('A003　PC'));
+    await expect(second).toContainText(literal('Lenovo ThinkPad X3'));
     // 仕様がなければ、メーカー・モデルの行のあとに何も続かない（段落は、メーカー・モデルの1つだけ。管理番号の行は見出し）
-    await expect(first.locator('p')).toHaveCount(1);
-    await expect(first.locator('p')).toHaveText('Lenovo ThinkPad X3');
-    await expect(first.getByRole('button', { name: '借りる' })).toBeVisible();
+    await expect(second.locator('p')).toHaveCount(1);
+    await expect(second.locator('p')).toHaveText(literal('Lenovo ThinkPad X3', true));
+    await expect(second.getByRole('button', { name: '借りる' })).toBeVisible();
 
-    const second = card(page, 'A015');
-    await expect(second).toContainText('A015　モニター');
-    await expect(second).toContainText('EIZO FlexScan EV2485　24.1インチ / 1920×1200 / 昇降あり / ピボットあり');
-    await expect(cards(page).nth(0)).toContainText('A003');
-    await expect(cards(page).nth(1)).toContainText('A015');
+    const first = card(page, 'A015');
+    await expect(first).toContainText(literal('A015　モニター'));
+    await expect(first).toContainText(literal('EIZO FlexScan EV2485　24.1インチ / 1920×1200 / 昇降あり / ピボットあり'));
+    await expect(cards(page).nth(0)).toContainText('A015');
+    await expect(cards(page).nth(1)).toContainText('A003');
   });
 
   test('仕様：false は「昇降なし」「ピボットなし」、未設定（null）は出さない。空白だけのサイズも出さない', async ({ page }) => {
@@ -296,10 +337,10 @@ test.describe('S-06 備品を借りる：表示', () => {
       equip(2, { size: '27インチ', heightAdjustable: null, pivot: true }),
       equip(3, { size: '   ', resolution: '2560×1440' }),
     ]);
-    await expect(card(page, 'A001')).toContainText('昇降なし / ピボットなし');
-    await expect(card(page, 'A002')).toContainText('27インチ / ピボットあり');
+    await expect(card(page, 'A001')).toContainText(literal('Lenovo ThinkPad X1　昇降なし / ピボットなし'));
+    await expect(card(page, 'A002')).toContainText(literal('Lenovo ThinkPad X2　27インチ / ピボットあり'));
     await expect(card(page, 'A002')).not.toContainText('昇降');
-    await expect(card(page, 'A003')).toContainText('ThinkPad X3　2560×1440');
+    await expect(card(page, 'A003')).toContainText(literal('Lenovo ThinkPad X3　2560×1440'));
   });
 
   test('メーカーとモデルがなければ、その行を出さない。片方だけなら、その方だけを出す', async ({ page }) => {
@@ -327,9 +368,20 @@ test.describe('S-06 備品を借りる：表示', () => {
     await expect(keywordBox(page)).toBeVisible();
   });
 
-  test('長い管理番号・モデル名・仕様でも、画面が横にスクロールしない', async ({ page }) => {
+  test('種別だけを選んで0件でも、「条件に合う備品がありません。」を出す。「すべて」に戻すと、一覧が出る', async ({ page }) => {
+    await openBorrow(page, [equip(1)]);
+    await chooseCategory(page, 'マウス');
+    await expect(page.getByTestId('borrow-empty')).toHaveText('条件に合う備品がありません。');
+    await expect(page.getByTestId('borrow-count')).toHaveCount(0);
+    await chooseCategory(page, 'すべて');
+    await expect(cards(page)).toHaveCount(1);
+  });
+
+  test('長い管理番号（30文字）・モデル名・仕様でも、画面とダイアログが横にあふれない', async ({ page }) => {
+    const longNo = 'A'.repeat(30);
     await openBorrow(page, [
       equip(1, {
+        managementNo: longNo,
         model: 'とても長いモデルの名前'.repeat(8),
         size: '長いサイズの文字'.repeat(6),
         resolution: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'.repeat(3),
@@ -337,46 +389,118 @@ test.describe('S-06 備品を借りる：表示', () => {
     ]);
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(overflow).toBeLessThanOrEqual(0);
+    const dialog = await openDialog(page, longNo);
+    const pageOverflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    expect(pageOverflow).toBeLessThanOrEqual(0);
+    const dialogOverflow = await dialog.evaluate((el) => el.scrollWidth - el.clientWidth);
+    expect(dialogOverflow).toBeLessThanOrEqual(0);
   });
 
-  test('スマートフォンでは「借りる」が横いっぱいで、PC では並べ方が違う。ボタンの高さは44px以上', async ({ page }, testInfo) => {
-    await openBorrow(page, [equip(1)]);
+  test('スマートフォンでは「借りる」「さらに表示」が横いっぱいで、PC では並べ方が違う。ボタンの高さは44px以上（「戻る」「さらに表示」「キャンセル」「ダイアログの借りる」も）', async ({ page }, testInfo) => {
+    await openBorrow(page, many(25));
     const viewport = page.viewportSize();
     const borrow = await card(page, 'A001').getByRole('button', { name: '借りる' }).boundingBox();
     const back = await page.getByRole('button', { name: '< 自分の備品に戻る' }).boundingBox();
-    expect(borrow && back && viewport).toBeTruthy();
+    const more = await page.getByRole('button', { name: 'さらに表示' }).boundingBox();
+    expect(borrow && back && more && viewport).toBeTruthy();
     expect(borrow!.height).toBeGreaterThanOrEqual(44);
     expect(back!.height).toBeGreaterThanOrEqual(44);
+    expect(more!.height).toBeGreaterThanOrEqual(44);
     if (testInfo.project.name === 'smartphone') {
       expect(borrow!.width).toBeGreaterThan(viewport!.width * 0.8);
+      expect(more!.width).toBeGreaterThan(viewport!.width * 0.8);
     } else {
       expect(borrow!.width).toBeLessThan(400);
     }
+    const dialog = await openDialog(page, 'A001');
+    const cancel = await dialog.getByRole('button', { name: 'キャンセル' }).boundingBox();
+    const submit = await dialog.getByRole('button', { name: '借りる', exact: true }).boundingBox();
+    expect(cancel && submit).toBeTruthy();
+    expect(cancel!.height).toBeGreaterThanOrEqual(44);
+    expect(submit!.height).toBeGreaterThanOrEqual(44);
   });
 });
 
 test.describe('S-06 備品を借りる：探す', () => {
-  test('キーワード：入力が止まって0.4秒たってから、前後の空白を取り除いた文字で1回だけ読む。打っている間は読まない', async ({ page }) => {
+  test('キーワード：入力が止まって0.4秒たってから、前後の空白を取り除いた文字で1回だけ読む。打っている間や、0.4秒たつ前は読まない', async ({ page }) => {
+    // 時間を止めて、進めた分だけタイマーが動くようにする（実際の時間に頼らない）
+    await page.clock.install();
     const mock = await openBorrow(page, [equip(1), equip(2), equip(10)]);
-    await keywordBox(page).pressSequentially('  A01 ', { delay: 60 });
+    await freezeClock(page);
+    const reads = () => mock.queries.slice(mock.initialQueries);
+    const box = keywordBox(page);
+    await box.pressSequentially('  A');
+    await settle(page);
+    await page.clock.runFor(300);
+    await box.pressSequentially('0'); // 前の入力から300ms。0.4秒の待ちは、ここからやり直しになる
+    await settle(page);
+    await page.clock.runFor(300);
+    await box.pressSequentially('1 ');
+    await settle(page);
+    await page.clock.runFor(399); // 最後の入力から399ms：まだ読まない
+    await settle(page);
+    expect(reads()).toEqual([]);
+    await page.clock.runFor(1); // 400ms：読む
     await expect(cards(page)).toHaveCount(1);
     await expect(card(page, 'A010')).toBeVisible();
-    // 画面を開いたときの分のあとは、止まったあとの1回だけ（打っている間の「A」「A0」では読まない）
-    expect(mock.queries.slice(mock.initialQueries)).toEqual([{ keyword: 'A01', categoryId: null, page: '1' }]);
+    // 止まったあとの1回だけ（打っている間の「A」「A0」では読まない）。前後の空白は取り除く
+    expect(reads()).toEqual([{ keyword: 'A01', categoryId: null, page: '1' }]);
     await expect(page.getByTestId('borrow-count')).toHaveText('1件');
   });
 
-  test('キーワード：日本語の変換中は条件にしない。変換が終わってから読む', async ({ page }) => {
+  test('キーワード：日本語の変換中は条件にしない。変換が終わってから0.4秒たったら読む', async ({ page }) => {
+    await page.clock.install();
     const mock = await openBorrow(page, [equip(1), equip(2, { model: 'ノート' })]);
+    await freezeClock(page);
     const box = keywordBox(page);
     await box.dispatchEvent('compositionstart');
     await box.fill('ノー');
-    // 変換中は、0.4秒をだいぶ過ぎても読まない（読まないことを確かめるため、決まった時間だけ待つ）
-    await page.waitForTimeout(900);
+    await settle(page);
+    // 変換中は、時間をだいぶ進めても読まない
+    await page.clock.runFor(5000);
+    await settle(page);
     expect(mock.queries).toHaveLength(mock.initialQueries);
     await box.dispatchEvent('compositionend');
+    await settle(page);
+    await page.clock.runFor(399);
+    await settle(page);
+    expect(mock.queries).toHaveLength(mock.initialQueries);
+    await page.clock.runFor(1);
     await expect(cards(page)).toHaveCount(1);
     expect(mock.queries.at(-1)).toEqual({ keyword: 'ノー', categoryId: null, page: '1' });
+  });
+
+  test('キーワード：空白だけを入れても、条件は変わらないので読み直さない', async ({ page }) => {
+    await page.clock.install();
+    const mock = await openBorrow(page, [equip(1), equip(2)]);
+    await freezeClock(page);
+    await keywordBox(page).fill('   ');
+    await settle(page);
+    await page.clock.runFor(1000);
+    await settle(page);
+    expect(mock.queries).toHaveLength(mock.initialQueries);
+    await expect(cards(page)).toHaveCount(2);
+  });
+
+  test('キーワード：「&」「#」「+」を含む文字も、そのまま B-05 に送る', async ({ page }) => {
+    const mock = await openBorrow(page, [equip(1)]);
+    await keywordBox(page).fill('A&B#C+D');
+    await expect.poll(() => mock.queries.at(-1)?.keyword).toBe('A&B#C+D');
+    expect(mock.queries.at(-1)).toEqual({ keyword: 'A&B#C+D', categoryId: null, page: '1' });
+  });
+
+  test('探す条件は URL に入れない：条件を入れても URL は /borrow のまま。開き直すと、条件は空に戻る', async ({ page }) => {
+    const mock = await openBorrow(page, [equip(1), equip(2, { categoryName: 'モニター' })]);
+    await chooseCategory(page, 'モニター');
+    await keywordBox(page).fill('A002');
+    await expect.poll(() => mock.queries.at(-1)?.keyword).toBe('A002');
+    await expect(cards(page)).toHaveCount(1);
+    expect(new URL(page.url()).search).toBe('');
+    expect(new URL(page.url()).pathname).toBe('/borrow');
+    await page.reload();
+    await expect(cards(page)).toHaveCount(2);
+    await expect(keywordBox(page)).toHaveValue('');
+    await expect(categorySelect(page)).toHaveText('すべて');
   });
 
   test('キーワード：消して空にすると、キーワードなしで読み直す', async ({ page }) => {
@@ -388,26 +512,37 @@ test.describe('S-06 備品を借りる：探す', () => {
     expect(mock.queries.at(-1)).toEqual({ keyword: null, categoryId: null, page: '1' });
   });
 
-  test('種別を選ぶと、待たずに、その種別で1ページ目から読み直す。「すべて」に戻すと条件なしに戻る', async ({ page }) => {
+  test('種別を選ぶと、0.4秒を待たずに、その種別で1ページ目から読み直す。「すべて」に戻すと条件なしに戻る', async ({ page }) => {
+    // 時間を止める：タイマーが動かないので、すぐ読まれたなら、0.4秒を待たずに読んだことになる
+    await page.clock.install();
     const mock = await openBorrow(page, [equip(1), equip(2, { categoryName: 'モニター' }), equip(3, { categoryName: 'モニター' })]);
+    await freezeClock(page);
     await chooseCategory(page, 'モニター');
     await expect(cards(page)).toHaveCount(2);
     await expect(page.getByTestId('borrow-count')).toHaveText('2件');
     expect(mock.queries.at(-1)).toEqual({ keyword: null, categoryId: '2', page: '1' });
+    await page.clock.runFor(1000); // メニューが閉じる動きを進める
     await chooseCategory(page, 'すべて');
     await expect(cards(page)).toHaveCount(3);
     expect(mock.queries.at(-1)).toEqual({ keyword: null, categoryId: null, page: '1' });
   });
 
-  test('種別を選んだとき、書きかけのキーワードも待たずに同じ読み込みで条件にする', async ({ page }) => {
+  test('種別を選んだとき、書きかけのキーワードも、0.4秒を待たずに同じ読み込みで条件にする', async ({ page }) => {
+    await page.clock.install();
     const mock = await openBorrow(page, [equip(1), equip(2, { categoryName: 'モニター' }), equip(3, { categoryName: 'モニター', maker: 'EIZO' })]);
+    await freezeClock(page);
     await keywordBox(page).fill('EIZO');
+    await settle(page);
     await chooseCategory(page, 'モニター');
     await expect(cards(page)).toHaveCount(1);
     await expect(card(page, 'A003')).toBeVisible();
-    const withCategory = mock.queries.filter((q) => q.categoryId === '2');
-    expect(withCategory.length).toBeGreaterThanOrEqual(1);
-    expect(withCategory[0]).toEqual({ keyword: 'EIZO', categoryId: '2', page: '1' });
+    // 時間を進めていないのに、キーワードと種別がいっしょに送られた。その1回だけ
+    expect(mock.queries.filter((q) => q.categoryId === '2')).toEqual([{ keyword: 'EIZO', categoryId: '2', page: '1' }]);
+    // あとから0.4秒のタイマーが動いても、条件は同じなので読み直さない
+    const count = mock.queries.length;
+    await page.clock.runFor(1000);
+    await settle(page);
+    expect(mock.queries).toHaveLength(count);
   });
 
   test('探している間（条件を変えたあと）は、一覧と件数を隠して、読み込み中の印を出す。古い一覧は見えない', async ({ page }) => {
@@ -428,20 +563,22 @@ test.describe('S-06 備品を借りる：探す', () => {
 });
 
 test.describe('S-06 備品を借りる：さらに表示', () => {
-  const many = (count: number) => Array.from({ length: count }, (_, i) => equip(i + 1));
-
-  test('20件を超えると「さらに表示」が出る。押すと次のページを一覧の続きに足し、件数は変わらず、最後のページなら「さらに表示」が消える', async ({ page }) => {
-    const mock = await openBorrow(page, many(25));
-    await expect(page.getByTestId('borrow-count')).toHaveText('25件');
+  test('20件を超えると「さらに表示」が出る。押すたびに、次のページ（読んだ最後のページ＋1）を一覧の続きに足し、件数は変わらず、最後のページなら「さらに表示」が消える', async ({ page }) => {
+    const mock = await openBorrow(page, many(45));
+    await expect(page.getByTestId('borrow-count')).toHaveText('45件');
     await expect(cards(page)).toHaveCount(20);
     await page.getByRole('button', { name: 'さらに表示' }).click();
-    await expect(cards(page)).toHaveCount(25);
-    await expect(page.getByTestId('borrow-count')).toHaveText('25件');
+    await expect(cards(page)).toHaveCount(40);
+    await expect(page.getByRole('button', { name: 'さらに表示' })).toBeEnabled();
+    await page.getByRole('button', { name: 'さらに表示' }).click();
+    await expect(cards(page)).toHaveCount(45);
+    await expect(page.getByTestId('borrow-count')).toHaveText('45件');
     await expect(page.getByRole('button', { name: 'さらに表示' })).toHaveCount(0);
-    expect(mock.queries.at(-1)).toEqual({ keyword: null, categoryId: null, page: '2' });
-    // 並びは、先に出ていた20件のあとに続く
+    expect(mock.queries.slice(mock.initialQueries).map((q) => q.page)).toEqual(['2', '3']);
+    // 並びは、先に出ていた分のあとに続く
     await expect(cards(page).nth(19)).toContainText('A020');
     await expect(cards(page).nth(20)).toContainText('A021');
+    await expect(cards(page).nth(44)).toContainText('A045');
   });
 
   test('20件ちょうどなら、「さらに表示」は出ない', async ({ page }) => {
@@ -470,12 +607,50 @@ test.describe('S-06 備品を借りる：さらに表示', () => {
     await page.getByRole('button', { name: 'さらに表示' }).click();
     await chooseCategory(page, 'モニター');
     await expect(cards(page)).toHaveCount(1);
+    // 古い2ページ目の返事が、実際に画面に届くまで待ってから確かめる（届く前に確かめると、足すバグがあっても通ってしまう）
+    const stale = page.waitForResponse(
+      (r) => r.url().includes('/api/me/available-equipment') && new URL(r.url()).searchParams.get('page') === '2',
+    );
     g.release();
-    // 古い2ページ目（A021〜A025）が、あとから足されない
+    await (await stale).finished();
+    await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+    await settle(page);
+    // 古い2ページ目（A021〜A025）が、足されていない
     await expect(card(page, 'A090')).toBeVisible();
     await expect(cards(page)).toHaveCount(1);
     await expect(page.getByTestId('borrow-count')).toHaveText('1件');
     await expect(page.getByRole('button', { name: 'さらに表示' })).toHaveCount(0);
+  });
+
+  test('「さらに表示」の返事を待つ間に、条件を変えて元に戻しても、古い返事の備品は足さない', async ({ page }) => {
+    const mock = await openBorrow(page, [...many(25), equip(90, { categoryName: 'モニター' })]);
+    const g = gate();
+    let held = false;
+    // 最初の2ページ目の返事だけを止める（元に戻したあとの読み込みは止めない）
+    mock.listGate = (q) => {
+      if (q.page === '2' && !held) {
+        held = true;
+        return g.promise;
+      }
+      return null;
+    };
+    await page.getByRole('button', { name: 'さらに表示' }).click();
+    await expect.poll(() => held).toBe(true);
+    await chooseCategory(page, 'モニター');
+    await expect(cards(page)).toHaveCount(1);
+    await chooseCategory(page, 'すべて');
+    // 条件は、最初と同じ「すべて」に戻った。1ページ目（20件）を読み直して出している
+    await expect(cards(page)).toHaveCount(20);
+    const stale = page.waitForResponse(
+      (r) => r.url().includes('/api/me/available-equipment') && new URL(r.url()).searchParams.get('page') === '2',
+    );
+    g.release();
+    await (await stale).finished();
+    await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+    await settle(page);
+    // 古い2ページ目の備品（A021〜A025 と A090）は、足されない。「さらに表示」は、まだ出ている
+    await expect(cards(page)).toHaveCount(20);
+    await expect(page.getByRole('button', { name: 'さらに表示' })).toBeVisible();
   });
 
   test('「さらに表示」の間にページの境目がずれて同じ備品が2回返っても、1回だけ出す', async ({ page }) => {
@@ -509,14 +684,43 @@ test.describe('S-06 備品を借りる：さらに表示', () => {
     await expectError(page, 'この操作を行う権限がありません。');
     await expect(cards(page)).toHaveCount(20);
   });
+
+  test('「さらに表示」が 503・400（そのほか）：赤の帯にサーバーの文を出す。一覧はそのまま', async ({ page }) => {
+    const mock = await openBorrow(page, many(25));
+    const busy = 'ただいま操作が重なっています。時間をおいて、もう一度お試しください。';
+    mock.listReply = { status: 503, message: busy };
+    await page.getByRole('button', { name: 'さらに表示' }).click();
+    await expectError(page, busy);
+    await expect(cards(page)).toHaveCount(20);
+    mock.listReply = { status: 400, message: '入力内容に誤りがあります。' };
+    await page.getByRole('button', { name: 'さらに表示' }).click();
+    await expectError(page, '入力内容に誤りがあります。');
+    await expect(cards(page)).toHaveCount(20);
+  });
+
+  test('「さらに表示」がつながらない：赤の帯に「問題が発生しました。…」。一覧はそのまま、押し直せる', async ({ page }) => {
+    const mock = await openBorrow(page, many(25));
+    mock.listNetworkDown = true;
+    await page.getByRole('button', { name: 'さらに表示' }).click();
+    await expectError(page, SYSTEM_ERROR);
+    await expect(cards(page)).toHaveCount(20);
+    await expect(page.getByRole('button', { name: 'さらに表示' })).toBeEnabled();
+  });
+
+  test('「さらに表示」が 401（ログインが切れた）：ログイン画面に移る', async ({ page }) => {
+    const mock = await openBorrow(page, many(25));
+    mock.listReply = { status: 401, message: 'ログインしてください。' };
+    await page.getByRole('button', { name: 'さらに表示' }).click();
+    await expect(page).toHaveURL(/\/login/);
+  });
 });
 
 test.describe('S-06 備品を借りる：借りる', () => {
   test('「借りる」のダイアログ：借りる備品と今日の貸出日（日本時間）が出て、返却予定日は空。日付を選ぶ欄は、今日より前を選べない', async ({ page }) => {
     await openBorrow(page, [equip(1), equip(3)]);
     const dialog = await openDialog(page, 'A003');
-    await expect(dialog).toContainText('借りる備品　A003　PC　Lenovo ThinkPad X3');
-    await expect(dialog).toContainText(`貸出日　${japanDate().replaceAll('-', '/')}`);
+    await expect(dialog).toContainText(literal('借りる備品　A003　PC　Lenovo ThinkPad X3'));
+    await expect(dialog).toContainText(literal(`貸出日　${japanDate().replaceAll('-', '/')}`));
     const dueOn = dialog.getByLabel('返却予定日');
     await expect(dueOn).toHaveValue('');
     await expect(dueOn).toHaveAttribute('type', 'date');
@@ -542,6 +746,41 @@ test.describe('S-06 備品を借りる：借りる', () => {
     await page.keyboard.press('Escape');
     await expect(dialog).toHaveCount(0);
     expect(mock.loanBodies).toEqual([]);
+  });
+
+  test('窓の外を押しても閉じ、入力した返却予定日は捨てられる。何も送らない', async ({ page }) => {
+    const mock = await openBorrow(page, [equip(1)]);
+    let dialog = await openDialog(page, 'A001');
+    await dialog.getByLabel('返却予定日').fill(japanDate(10));
+    await page.mouse.click(5, 5);
+    await expect(dialog).toHaveCount(0);
+    dialog = await openDialog(page, 'A001');
+    await expect(dialog.getByLabel('返却予定日')).toHaveValue('');
+    expect(mock.loanBodies).toEqual([]);
+  });
+
+  test('キーワードを打った直後（0.4秒たつ前）に「借りる」を押しても、ダイアログは開く。待っていた読み直しはそのまま動き、一覧が変わっても、ダイアログは開いたまま・中身はそのまま', async ({ page }) => {
+    await page.clock.install();
+    const mock = await openBorrow(page, [equip(1), equip(2)]);
+    await freezeClock(page);
+    await keywordBox(page).fill('A002');
+    await settle(page);
+    // 0.4秒がたつ前に、A001 の「借りる」を押す
+    const dialog = await openDialog(page, 'A001');
+    await expect(dialog).toContainText(literal('借りる備品　A001　PC　Lenovo ThinkPad X1'));
+    expect(mock.queries).toHaveLength(mock.initialQueries);
+    // 0.4秒がたって、待っていた読み直しが動く。裏の一覧は A002 だけになる
+    await page.clock.runFor(400);
+    await expect.poll(() => mock.queries.at(-1)?.keyword).toBe('A002');
+    await expect(cards(page)).toHaveCount(1);
+    await expect(card(page, 'A002')).toHaveCount(1);
+    // ダイアログは閉じず、中身も A001 のまま
+    await expect(dialog).toBeVisible();
+    await expect(dialog).toContainText(literal('借りる備品　A001　PC　Lenovo ThinkPad X1'));
+    // 押すと、A001 の ID を送る
+    await dialog.getByRole('button', { name: '借りる', exact: true }).click();
+    await expect(page).toHaveURL('/my-equipment');
+    expect(mock.loanBodies).toEqual([{ equipmentId: 201, dueOn: null }]);
   });
 
   test('返却予定日を入れずに借りる：備品の ID と null を送る（貸出日・借用者は送らない）。「借りました（A003）」が出て、S-05 に移り、借りた備品が出る', async ({ page }) => {
@@ -581,11 +820,14 @@ test.describe('S-06 備品を借りる：借りる', () => {
     const dueOn = dialog.getByLabel('返却予定日');
     await dueOn.fill(japanDate(-1));
     await dialog.getByRole('button', { name: '借りる', exact: true }).click();
-    await expect(dialog.getByText('返却予定日は今日以降の日付を入力してください')).toBeVisible();
+    // 文は、入力欄に結び付いている（入力欄の説明として読まれる）。全文が同じ
+    await expect(dueOn).toHaveAccessibleDescription(DUE_ON_MESSAGE);
+    await expect(dueOn).toHaveAttribute('aria-invalid', 'true');
     await expect(dialog).toBeVisible();
     expect(mock.loanBodies).toEqual([]);
     await dueOn.fill(japanDate(1));
-    await expect(dialog.getByText('返却予定日は今日以降の日付を入力してください')).toHaveCount(0);
+    await expect(dueOn).toHaveAccessibleDescription('');
+    await expect(dueOn).not.toHaveAttribute('aria-invalid', 'true');
   });
 
   test('返却予定日が5桁の年：同じ文が出て、送らない（Chrome の日付欄は、5桁の年も受け取るため）', async ({ page }) => {
@@ -600,7 +842,7 @@ test.describe('S-06 備品を借りる：借りる', () => {
     });
     await expect(dueOn).toHaveValue('12345-01-01');
     await dialog.getByRole('button', { name: '借りる', exact: true }).click();
-    await expect(dialog.getByText('返却予定日は今日以降の日付を入力してください')).toBeVisible();
+    await expect(dueOn).toHaveAccessibleDescription(DUE_ON_MESSAGE);
     expect(mock.loanBodies).toEqual([]);
   });
 
@@ -614,11 +856,11 @@ test.describe('S-06 備品を借りる：借りる', () => {
     await expect(dueOn).toHaveValue('');
     expect(await dueOn.evaluate((el: HTMLInputElement) => el.validity.badInput)).toBe(true);
     await dialog.getByRole('button', { name: '借りる', exact: true }).click();
-    await expect(dialog.getByText('返却予定日は今日以降の日付を入力してください')).toBeVisible();
+    await expect(dueOn).toHaveAccessibleDescription(DUE_ON_MESSAGE);
     expect(mock.loanBodies).toEqual([]);
   });
 
-  test('二重押し：送っている間は「借りる」が押せず、押し直しても送らない。キャンセル・Esc でも閉じない。終わると S-05 に移る', async ({ page }) => {
+  test('二重押し：送っている間は「借りる」が押せず、押し直しても送らない。キャンセル・Esc・窓の外でも閉じない。終わると S-05 に移る', async ({ page }) => {
     const mock = await openBorrow(page, [equip(1)]);
     const g = gate();
     mock.loanGate = g.promise;
@@ -628,6 +870,9 @@ test.describe('S-06 備品を借りる：借りる', () => {
     await expect(dialog.getByRole('button', { name: 'キャンセル' })).toBeDisabled();
     await dialog.getByRole('button', { name: '借りる', exact: true }).click({ force: true });
     await page.keyboard.press('Escape');
+    await page.mouse.click(5, 5);
+    // 「閉じないこと」を確かめるため、決まった時間だけ待つ（閉じる動きは0.2秒ほど。その間は、閉じかけでも見えてしまう）
+    await page.waitForTimeout(600);
     await expect(dialog).toBeVisible();
     g.release();
     await expect(page).toHaveURL('/my-equipment');
@@ -642,6 +887,28 @@ test.describe('S-06 備品を借りる：借りる', () => {
     await expectError(page, SYSTEM_ERROR);
     await openDialog(page, 'A001');
     await expect(bar(page)).toHaveCount(0);
+  });
+});
+
+test.describe('S-06 備品を借りる：日本時間の今日', () => {
+  // 日本時間と PC の時間帯がずれていても、貸出日と日付欄の下限は、日本時間の今日にする（画面設計 4章）
+  test.use({ timezoneId: 'America/New_York' });
+
+  test('日本が11月26日の0時30分（ニューヨークは11月25日の10時30分）のとき、貸出日は11月26日。今日（11月26日）は通り、11月25日は誤り', async ({ page }) => {
+    await page.clock.setFixedTime(new Date('2026-11-25T15:30:00Z'));
+    const mock = await openBorrow(page, [equip(1)]);
+    const dialog = await openDialog(page, 'A001');
+    await expect(dialog).toContainText(literal('貸出日　2026/11/26'));
+    const dueOn = dialog.getByLabel('返却予定日');
+    await expect(dueOn).toHaveAttribute('min', '2026-11-26');
+    await dueOn.fill('2026-11-25');
+    await dialog.getByRole('button', { name: '借りる', exact: true }).click();
+    await expect(dueOn).toHaveAccessibleDescription(DUE_ON_MESSAGE);
+    expect(mock.loanBodies).toEqual([]);
+    await dueOn.fill('2026-11-26');
+    await dialog.getByRole('button', { name: '借りる', exact: true }).click();
+    await expect(page).toHaveURL('/my-equipment');
+    expect(mock.loanBodies).toEqual([{ equipmentId: 201, dueOn: '2026-11-26' }]);
   });
 });
 
@@ -660,9 +927,11 @@ test.describe('S-06 備品を借りる：借りるのに失敗したとき', () 
     const dialog = await tryBorrow(page, mock, {
       status: 400,
       message: '入力内容に誤りがあります。',
-      errors: [{ field: 'dueOn', message: '返却予定日は今日以降の日付を入力してください' }],
+      errors: [{ field: 'dueOn', message: DUE_ON_MESSAGE }],
     });
-    await expect(dialog.getByText('返却予定日は今日以降の日付を入力してください')).toBeVisible();
+    const dueOn = dialog.getByLabel('返却予定日');
+    await expect(dueOn).toHaveAccessibleDescription(DUE_ON_MESSAGE);
+    await expect(dueOn).toHaveAttribute('aria-invalid', 'true');
     await expect(dialog).toBeVisible();
     await expect(bar(page)).toHaveCount(0);
     expect(mock.queries).toHaveLength(before);
@@ -683,6 +952,16 @@ test.describe('S-06 備品を借りる：借りるのに失敗したとき', () 
     await expect(card(page, 'A001')).toHaveCount(0);
     expect(mock.queries.length).toBe(before + 1);
     expect(mock.queries.at(-1)?.page).toBe('1');
+  });
+
+  test('400（errors なし。送った形の誤り）：赤の帯にサーバーの文「入力内容に誤りがあります。」を出し、ダイアログを閉じ、一覧を最新にする', async ({ page }) => {
+    const mock = await openBorrow(page, [equip(1), equip(2)]);
+    const before = mock.queries.length;
+    await tryBorrow(page, mock, { status: 400, message: '入力内容に誤りがあります。' });
+    await expectError(page, '入力内容に誤りがあります。');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(cards(page)).toHaveCount(2);
+    expect(mock.queries.length).toBe(before + 1);
   });
 
   test('409（先にほかの人が借りた）：赤の帯「この備品はすでに貸し出されています」を出し、ダイアログを閉じ、一覧を最新にする', async ({ page }) => {
@@ -713,6 +992,23 @@ test.describe('S-06 備品を借りる：借りるのに失敗したとき', () 
     await expect(cards(page)).toHaveCount(1);
     await expect(categorySelect(page)).toHaveText('モニター');
     expect(mock.queries.at(-1)).toEqual({ keyword: null, categoryId: '2', page: '1' });
+  });
+
+  test('一覧を最新にする読み直しが失敗：S-19（赤の帯ではなく、システムの不具合の画面）', async ({ page }) => {
+    const mock = await openBorrow(page, [equip(1), equip(2)]);
+    mock.loanReply = { status: 409, message: 'この備品はすでに貸し出されています' };
+    const dialog = await openDialog(page, 'A001');
+    // 借りるは 409 になり、そのあとの読み直しは 500 になる
+    mock.listReply = { status: 500, message: SYSTEM_ERROR };
+    await dialog.getByRole('button', { name: '借りる', exact: true }).click();
+    await expect(page.getByTestId('error-page')).toHaveText(SYSTEM_ERROR);
+    await expect(cards(page)).toHaveCount(0);
+  });
+
+  test('401（ログインが切れた）：ログイン画面に移る', async ({ page }) => {
+    const mock = await openBorrow(page, [equip(1)]);
+    await tryBorrow(page, mock, { status: 401, message: 'ログインしてください。' });
+    await expect(page).toHaveURL(/\/login/);
   });
 
   test('403（権限がなくなった）：赤の帯「この操作を行う権限がありません。」。ダイアログを閉じ、一覧はそのまま（読み直さない）', async ({ page }) => {
@@ -777,6 +1073,28 @@ test.describe('S-06 備品を借りる：読み込みの失敗・画面の移り
     await page.goto('/borrow');
     await expect(page.getByTestId('error-page')).toHaveText(SYSTEM_ERROR);
     await expect(cards(page)).toHaveCount(0);
+  });
+
+  for (const [status, text] of [
+    [403, 'このページを見る権限がありません。'],
+    [404, 'ページが見つかりません。'],
+  ] as const) {
+    test(`B-05 の読み込みが ${status}：S-19（「${text}」）`, async ({ page }) => {
+      await loginAs(page, 'ippan');
+      const mock = await mockBorrow(page, [equip(1)]);
+      mock.listReply = { status, message: 'サーバーの文' };
+      await page.goto('/borrow');
+      await expect(page.getByTestId('error-page')).toHaveText(text);
+      await expect(cards(page)).toHaveCount(0);
+    });
+  }
+
+  test('B-05 の読み込みが 401（ログインが切れた）：ログイン画面に移る', async ({ page }) => {
+    await loginAs(page, 'ippan');
+    const mock = await mockBorrow(page, [equip(1)]);
+    mock.listReply = { status: 401, message: 'ログインしてください。' };
+    await page.goto('/borrow');
+    await expect(page).toHaveURL(/\/login/);
   });
 
   test('K-01（種別の選択肢）の読み込みが失敗：S-19', async ({ page }) => {
