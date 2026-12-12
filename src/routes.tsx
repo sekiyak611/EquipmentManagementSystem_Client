@@ -11,6 +11,7 @@ import { PasswordResetRequestPage } from './features/auth/pages/PasswordResetReq
 import { PasswordSetPage } from './features/auth/pages/PasswordSetPage';
 import { CategoryListPage } from './features/equipment/category/pages/CategoryListPage';
 import { EquipmentListPage } from './features/equipment/management/pages/EquipmentListPage';
+import { BorrowPage } from './features/equipment/mine/pages/BorrowPage';
 import { MyEquipmentPage } from './features/equipment/mine/pages/MyEquipmentPage';
 
 /** 開発とテストのときだけ開ける画面（npm run build で組み立てた画面には入らない。common.md 11.7） */
@@ -50,6 +51,7 @@ export const routes: RouteObject[] = [
               { path: 'password-change', Component: PasswordChangePage },
               { path: 'categories', Component: CategoryListPage },
               { path: 'my-equipment', Component: MyEquipmentPage },
+              { path: 'borrow', Component: BorrowPage },
               { path: 'equipment', Component: EquipmentListPage },
             ],
           },
