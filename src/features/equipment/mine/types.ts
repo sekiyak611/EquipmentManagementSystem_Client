@@ -40,3 +40,44 @@ export type ConfirmRequest = {
 export type ReturnRequest = {
   memo: string | null;
 };
+
+// ここから S-06 備品を借りる（詳細設計 equipment/mine/S-06_備品を借りる.md 7章）
+
+/** 借りられる備品の1件（B-05 の items の1件） */
+export type AvailableEquipmentItemResponse = {
+  equipmentId: number;
+  managementNo: string;
+  categoryName: string;
+  maker: string | null;
+  model: string | null;
+  /** サイズ（例：24.1インチ）。「仕様」の表示に使う */
+  size: string | null;
+  /** 解像度（例：1920×1200）。同上 */
+  resolution: string | null;
+  /** 昇降。true＝あり、false＝なし、null＝未設定 */
+  heightAdjustable: boolean | null;
+  /** ピボット。true＝あり、false＝なし、null＝未設定 */
+  pivot: boolean | null;
+};
+
+/** 借りられる備品を探した結果（B-05。1ページ分） */
+export type AvailableEquipmentListResponse = {
+  items: AvailableEquipmentItemResponse[];
+  page: number;
+  size: number;
+  totalCount: number;
+  totalPages: number;
+};
+
+/** B-02 に送る値（貸出日・借用者は送らない。サーバーが決める） */
+export type LoanCreateRequest = {
+  equipmentId: number;
+  /** 返却予定日（"2026-11-30"）。なければ null */
+  dueOn: string | null;
+};
+
+/** K-01 種別の一覧の1件のうち、この画面が使う2項目（使っている備品の数・version は使わない） */
+export type CategoryOptionResponse = {
+  id: number;
+  name: string;
+};
