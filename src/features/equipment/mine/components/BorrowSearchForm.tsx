@@ -44,6 +44,8 @@ export function BorrowSearchForm({
             'aria-label': KEYWORD_PLACEHOLDER,
             onCompositionStart,
             onCompositionEnd,
+            // 変換の途中で別の所を押すと、compositionend が来ないブラウザがあるため、入力欄を離れたときも変換中をやめる
+            onBlur: onCompositionEnd,
           },
         }}
       />

@@ -18,7 +18,7 @@ import { getAvailableEquipment, getCategoryOptions } from '../api';
 import { AvailableEquipmentCard } from '../components/AvailableEquipmentCard';
 import { BorrowDialog } from '../components/BorrowDialog';
 import { BorrowSearchForm } from '../components/BorrowSearchForm';
-import type { AvailableEquipmentItemResponse, MyLoanItemResponse } from '../types';
+import type { AvailableEquipmentItemResponse, AvailableEquipmentListResponse, MyLoanItemResponse } from '../types';
 
 /** この画面を開ける権限項目（データ設計 5.3「備品を借りる・返す（自分）」） */
 const LOAN_SELF = 'LOAN_SELF';
@@ -35,7 +35,7 @@ export function BorrowPage() {
 }
 
 /** 1ページ目の返事。どの条件で読んだ値かの印（key）を付ける（useApi は、条件が変わった直後の1回、前の値を持ったままになるため。3.1） */
-type FirstPage = { key: string; page: Awaited<ReturnType<typeof getAvailableEquipment>> };
+type FirstPage = { key: string; page: AvailableEquipmentListResponse };
 
 /** 「さらに表示」で足した分。どの条件・どの読み直しのものかの印（key）を付ける */
 type ExtraPages = {
@@ -64,9 +64,9 @@ function Borrow() {
   const [borrowState, setBorrowState] = useState<BorrowState>({ open: false, target: null, key: 0 });
 
   const conditionKey = JSON.stringify([keyword, categoryId, reloadCount]);
-  // 「さらに表示」の返事が戻ったとき、条件が変わっていないかを見るための、今の条件の印
-  const conditionKeyRef = useRef(conditionKey);
-  conditionKeyRef.current = conditionKey;
+  // 「さらに表示」の番号。押すたびと、条件が変わるたびに1増やす。返事が戻ったとき、番号が変わっていたら、古い返事なので捨てる
+  // （条件が X → Y → X と戻っても、古い返事を足さないため。5章）
+  const loadMoreSeq = useRef(0);
 
   const { data: categories, error: categoriesError } = useApi(() => getCategoryOptions(), []);
   const {
@@ -90,6 +90,7 @@ function Borrow() {
 
   // 条件が変わったら、「さらに表示」で足した分は捨てる
   useEffect(() => {
+    loadMoreSeq.current += 1;
     setExtra(null);
   }, [conditionKey]);
 
@@ -113,10 +114,12 @@ function Borrow() {
     }
     message.clear();
     const startedKey = conditionKey;
+    loadMoreSeq.current += 1;
+    const seq = loadMoreSeq.current;
     const nextPage = (extra?.key === startedKey ? extra.lastPage : first.page.page) + 1;
     try {
       const result = await getAvailableEquipment({ keyword, categoryId, page: nextPage });
-      if (conditionKeyRef.current !== startedKey) {
+      if (loadMoreSeq.current !== seq) {
         // 待っている間に、条件が変わった・読み直しになった：古い条件の備品は足さない（5章）
         return;
       }

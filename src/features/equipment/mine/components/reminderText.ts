@@ -1,5 +1,5 @@
-// S-05 だけで使う、日時の表示の部品（詳細設計 equipment/mine/S-05_自分の備品.md 3.2・10章 No.6・No.9）。
-// 2つ目の画面で要るようになったら、common/format に移す（2人で相談）。
+// S-05・S-06（mine のフォルダの中）で使う、日時の表示の部品（詳細設計 equipment/mine/S-05_自分の備品.md 3.2・10章 No.6・No.9、S-06_備品を借りる.md 10章 No.11）。
+// ほかの機能の画面で要るようになったら、common/format に移す（2人で相談）。
 import { formatDate } from '../../../../common/format/format';
 
 const WEEKDAYS = ['日', '月', '火', '水', '木', '金', '土'];

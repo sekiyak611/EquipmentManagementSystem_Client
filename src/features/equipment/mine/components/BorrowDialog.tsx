@@ -10,6 +10,7 @@ import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import { ApiError } from '../../../../common/api/client';
+import { useMessage } from '../../../../common/components/MessageProvider';
 import { SubmitButton } from '../../../../common/components/SubmitButton';
 import { createLoan } from '../api';
 import type { AvailableEquipmentItemResponse, MyLoanItemResponse } from '../types';
@@ -33,6 +34,7 @@ type BorrowDialogProps = {
 };
 
 export function BorrowDialog({ open, target, onClose, onBorrowed, onFailed }: BorrowDialogProps) {
+  const message = useMessage();
   const [dueOn, setDueOn] = useState('');
   const [dueOnError, setDueOnError] = useState<string | null>(null);
   // 処理中は、窓の外を押しても、キャンセルを押しても閉じない（10章 No.10 の (g)）
@@ -43,6 +45,8 @@ export function BorrowDialog({ open, target, onClose, onBorrowed, onFailed }: Bo
     if (!target) {
       return;
     }
+    // 押したら、前の帯を消す（5章 No.6）
+    message.clear();
     // 入力チェック（4章）。空なら任意なので、チェックしない
     const unreadable = dueOnRef.current?.validity.badInput === true;
     const invalidForm = dueOn !== '' && !/^\d{4}-\d{2}-\d{2}$/.test(dueOn);
