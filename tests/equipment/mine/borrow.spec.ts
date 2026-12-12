@@ -245,6 +245,11 @@ function literal(text: string, whole = false): RegExp {
   return new RegExp(whole ? `^${body}$` : body);
 }
 
+/** 「読まない」ことを確かめる前に、ページからの通信を1往復させる。直前の通信が、テスト側の記録（mock.queries）に載り終わってから確かめるため */
+async function roundTrip(page: Page) {
+  await page.evaluate(() => fetch('/api/health').then((r) => r.text()).catch(() => ''));
+}
+
 /** 時間を止めるテストのとき、React の処理（描き直し・useEffect）が済むまで待つ。止めていると、時計に頼った待ちができないため */
 async function settle(page: Page) {
   await page.evaluate(
@@ -439,6 +444,7 @@ test.describe('S-06 備品を借りる：探す', () => {
     await settle(page);
     await page.clock.runFor(399); // 最後の入力から399ms：まだ読まない
     await settle(page);
+    await roundTrip(page);
     expect(reads()).toEqual([]);
     await page.clock.runFor(1); // 400ms：読む
     await expect(cards(page)).toHaveCount(1);
@@ -459,11 +465,13 @@ test.describe('S-06 備品を借りる：探す', () => {
     // 変換中は、時間をだいぶ進めても読まない
     await page.clock.runFor(5000);
     await settle(page);
+    await roundTrip(page);
     expect(mock.queries).toHaveLength(mock.initialQueries);
     await box.dispatchEvent('compositionend');
     await settle(page);
     await page.clock.runFor(399);
     await settle(page);
+    await roundTrip(page);
     expect(mock.queries).toHaveLength(mock.initialQueries);
     await page.clock.runFor(1);
     await expect(cards(page)).toHaveCount(1);
@@ -719,8 +727,8 @@ test.describe('S-06 備品を借りる：借りる', () => {
   test('「借りる」のダイアログ：借りる備品と今日の貸出日（日本時間）が出て、返却予定日は空。日付を選ぶ欄は、今日より前を選べない', async ({ page }) => {
     await openBorrow(page, [equip(1), equip(3)]);
     const dialog = await openDialog(page, 'A003');
-    await expect(dialog).toContainText(literal('借りる備品　A003　PC　Lenovo ThinkPad X3'));
-    await expect(dialog).toContainText(literal(`貸出日　${japanDate().replaceAll('-', '/')}`));
+    await expect(dialog).toContainText(/借りる備品[\s　]+A003　PC　Lenovo ThinkPad X3/);
+    await expect(dialog).toContainText(new RegExp(`貸出日[\\s　]+${japanDate().replaceAll('-', '/')}`));
     const dueOn = dialog.getByLabel('返却予定日');
     await expect(dueOn).toHaveValue('');
     await expect(dueOn).toHaveAttribute('type', 'date');
@@ -767,7 +775,7 @@ test.describe('S-06 備品を借りる：借りる', () => {
     await settle(page);
     // 0.4秒がたつ前に、A001 の「借りる」を押す
     const dialog = await openDialog(page, 'A001');
-    await expect(dialog).toContainText(literal('借りる備品　A001　PC　Lenovo ThinkPad X1'));
+    await expect(dialog).toContainText(/借りる備品[\s　]+A001　PC　Lenovo ThinkPad X1/);
     expect(mock.queries).toHaveLength(mock.initialQueries);
     // 0.4秒がたって、待っていた読み直しが動く。裏の一覧は A002 だけになる
     await page.clock.runFor(400);
@@ -776,7 +784,7 @@ test.describe('S-06 備品を借りる：借りる', () => {
     await expect(card(page, 'A002')).toHaveCount(1);
     // ダイアログは閉じず、中身も A001 のまま
     await expect(dialog).toBeVisible();
-    await expect(dialog).toContainText(literal('借りる備品　A001　PC　Lenovo ThinkPad X1'));
+    await expect(dialog).toContainText(/借りる備品[\s　]+A001　PC　Lenovo ThinkPad X1/);
     // 押すと、A001 の ID を送る
     await dialog.getByRole('button', { name: '借りる', exact: true }).click();
     await expect(page).toHaveURL('/my-equipment');
@@ -792,8 +800,10 @@ test.describe('S-06 備品を借りる：借りる', () => {
     expect(mock.loanBodies).toEqual([{ equipmentId: 203, dueOn: null }]);
     await expect(page.getByRole('heading', { name: '自分の備品' })).toBeVisible();
     await expect(page.getByTestId('my-equipment-card').filter({ hasText: 'A003' })).toBeVisible();
-    // 借りた備品は、確認済みで出る（画面設計 4章。貸出を登録した日が、最終確認日になるため）
-    await expect(page.getByTestId('my-equipment-card').filter({ hasText: 'A003' })).toContainText('確認済み');
+    // S-05 は、借りたあとに一覧（B-01）を読み直している。
+    // 「確認済み」で出ること（貸出を登録した日が最終確認日になること）は、ここでは確かめない：差し替えた返事が最初から「確認済み」を返すため、S-06 の確かめにならない。
+    // Server の実装ができたあとに、API のテストと、本物のサーバーでの確かめで確かめる
+    expect(mock.myLoanGets).toBeGreaterThan(0);
   });
 
   test('返却予定日を入れて借りる：その日付を送る。今日の日付も通る', async ({ page }) => {
@@ -822,6 +832,7 @@ test.describe('S-06 備品を借りる：借りる', () => {
     await dialog.getByRole('button', { name: '借りる', exact: true }).click();
     // 文は、入力欄に結び付いている（入力欄の説明として読まれる）。全文が同じ
     await expect(dueOn).toHaveAccessibleDescription(DUE_ON_MESSAGE);
+    await expect(dialog.getByText(DUE_ON_MESSAGE)).toBeVisible();
     await expect(dueOn).toHaveAttribute('aria-invalid', 'true');
     await expect(dialog).toBeVisible();
     expect(mock.loanBodies).toEqual([]);
@@ -843,6 +854,7 @@ test.describe('S-06 備品を借りる：借りる', () => {
     await expect(dueOn).toHaveValue('12345-01-01');
     await dialog.getByRole('button', { name: '借りる', exact: true }).click();
     await expect(dueOn).toHaveAccessibleDescription(DUE_ON_MESSAGE);
+    await expect(dialog.getByText(DUE_ON_MESSAGE)).toBeVisible();
     expect(mock.loanBodies).toEqual([]);
   });
 
@@ -857,6 +869,7 @@ test.describe('S-06 備品を借りる：借りる', () => {
     expect(await dueOn.evaluate((el: HTMLInputElement) => el.validity.badInput)).toBe(true);
     await dialog.getByRole('button', { name: '借りる', exact: true }).click();
     await expect(dueOn).toHaveAccessibleDescription(DUE_ON_MESSAGE);
+    await expect(dialog.getByText(DUE_ON_MESSAGE)).toBeVisible();
     expect(mock.loanBodies).toEqual([]);
   });
 
@@ -898,12 +911,13 @@ test.describe('S-06 備品を借りる：日本時間の今日', () => {
     await page.clock.setFixedTime(new Date('2026-11-25T15:30:00Z'));
     const mock = await openBorrow(page, [equip(1)]);
     const dialog = await openDialog(page, 'A001');
-    await expect(dialog).toContainText(literal('貸出日　2026/11/26'));
+    await expect(dialog).toContainText(/貸出日[\s　]+2026\/11\/26/);
     const dueOn = dialog.getByLabel('返却予定日');
     await expect(dueOn).toHaveAttribute('min', '2026-11-26');
     await dueOn.fill('2026-11-25');
     await dialog.getByRole('button', { name: '借りる', exact: true }).click();
     await expect(dueOn).toHaveAccessibleDescription(DUE_ON_MESSAGE);
+    await expect(dialog.getByText(DUE_ON_MESSAGE)).toBeVisible();
     expect(mock.loanBodies).toEqual([]);
     await dueOn.fill('2026-11-26');
     await dialog.getByRole('button', { name: '借りる', exact: true }).click();
@@ -931,6 +945,7 @@ test.describe('S-06 備品を借りる：借りるのに失敗したとき', () 
     });
     const dueOn = dialog.getByLabel('返却予定日');
     await expect(dueOn).toHaveAccessibleDescription(DUE_ON_MESSAGE);
+    await expect(dialog.getByText(DUE_ON_MESSAGE)).toBeVisible();
     await expect(dueOn).toHaveAttribute('aria-invalid', 'true');
     await expect(dialog).toBeVisible();
     await expect(bar(page)).toHaveCount(0);
@@ -988,6 +1003,7 @@ test.describe('S-06 備品を借りる：借りるのに失敗したとき', () 
     await expectError(page, 'この備品はすでに貸し出されています');
     await expect(page.getByTestId('borrow-loading')).toBeVisible();
     await expect(cards(page)).toHaveCount(0);
+    await expect(page.getByTestId('borrow-count')).toHaveCount(0);
     g.release();
     await expect(cards(page)).toHaveCount(1);
     await expect(categorySelect(page)).toHaveText('モニター');
