@@ -37,7 +37,7 @@
 | AWS 用に組み立てる | `npm run build`（dist にできる。そのあと Server で bootJar） |
 | 共通部品の見本を見る | `npm run dev` のあと http://localhost:5173/_dev/components |
 
-テストの証跡は、playwright-report の中身（レポート）と、test-results の中の各テストの最後の画面を、Document の `evidence/日付_種類_内容/` に写す（docs/テスト方針.md 7章）。
+テストの証跡は、`テスト結果.md` と、test-results の中の各テストの最後の画面（スクリーンショット。テスト結果.md の各ケースの行から開ける）を、Document の `evidence/日付_種類_内容/` に置く（書き方は docs/テスト方針.md 7.1。ひな形は Document の internaldesign/テンプレート）。HTML のレポート（playwright-report）は残さない。
 
 ## 4. Gitで管理しないもの
 
