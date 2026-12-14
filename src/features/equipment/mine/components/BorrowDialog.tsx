@@ -12,9 +12,9 @@ import Typography from '@mui/material/Typography';
 import { ApiError } from '../../../../common/api/client';
 import { useMessage } from '../../../../common/components/MessageProvider';
 import { SubmitButton } from '../../../../common/components/SubmitButton';
+import { todayInJapanIso } from '../../../../common/format/format';
 import { createLoan } from '../api';
 import type { AvailableEquipmentItemResponse, MyLoanItemResponse } from '../types';
-import { todayInJapanIso } from './borrowDate';
 import { todayInJapanText } from './reminderText';
 
 /** 返却予定日の誤りの文（画面設計 4章。日付として読めないときも、同じ文を出す。10章 No.10 の (c)） */
