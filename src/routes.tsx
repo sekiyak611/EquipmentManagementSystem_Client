@@ -10,6 +10,7 @@ import { PasswordChangePage } from './features/auth/pages/PasswordChangePage';
 import { PasswordResetRequestPage } from './features/auth/pages/PasswordResetRequestPage';
 import { PasswordSetPage } from './features/auth/pages/PasswordSetPage';
 import { CategoryListPage } from './features/equipment/category/pages/CategoryListPage';
+import { EquipmentFormPage } from './features/equipment/management/pages/EquipmentFormPage';
 import { EquipmentListPage } from './features/equipment/management/pages/EquipmentListPage';
 import { BorrowPage } from './features/equipment/mine/pages/BorrowPage';
 import { MyEquipmentPage } from './features/equipment/mine/pages/MyEquipmentPage';
@@ -53,6 +54,8 @@ export const routes: RouteObject[] = [
               { path: 'my-equipment', Component: MyEquipmentPage },
               { path: 'borrow', Component: BorrowPage },
               { path: 'equipment', Component: EquipmentListPage },
+              { path: 'equipment/new', Component: EquipmentFormPage },
+              { path: 'equipment/:id/edit', Component: EquipmentFormPage },
             ],
           },
           ...devRoutes,
