@@ -46,3 +46,13 @@ export function orDash(value: string | number | null | undefined): string {
   }
   return String(value);
 }
+
+/**
+ * 日本時間の今日の日付を「2026-11-25」の形で返す。ブラウザの時計から求める（入力欄の日付の入力チェックに使う）。
+ * サーバーの今日と違うことがある。そのときは、サーバーの答え（400）を入力欄の下に出す
+ * （詳細設計 common.md 11.2、ZPOP-460。もとは S-06 の mine/components/borrowDate.ts）
+ */
+export function todayInJapanIso(now: Date = new Date()): string {
+  const japan = new Date(now.getTime() + 9 * 60 * 60 * 1000);
+  return japan.toISOString().slice(0, 10);
+}
