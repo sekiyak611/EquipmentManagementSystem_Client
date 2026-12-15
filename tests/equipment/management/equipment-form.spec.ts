@@ -119,6 +119,8 @@ type Mock = {
   getReply: Reply | null;
   /** 入れると、C-03・C-04 はこの返事を返す */
   saveReply: Reply | null;
+  /** 入れると、C-03・C-04 の成功の返事の id・managementNo を、この値にする（画面が、返事の値を使うことを確かめるため） */
+  returned: { id?: number; managementNo?: string };
   /** 入れると、その Promise が終わるまで C-03・C-04 の返事を出さない */
   saveGate: Promise<void> | null;
   /** true なら、C-03・C-04 がつながらない */
@@ -148,6 +150,7 @@ async function mockApis(page: Page, base: Detail = detail()): Promise<Mock> {
     putBodies: [],
     getReply: null,
     saveReply: null,
+    returned: {},
     saveGate: null,
     networkDown: false,
     categoryCalls: 0,
@@ -172,7 +175,7 @@ async function mockApis(page: Page, base: Detail = detail()): Promise<Mock> {
         return;
       }
       await mock.saveGate;
-      await respond(route, mock.saveReply, summary(mock.detail.managementNo, id));
+      await respond(route, mock.saveReply, summary(mock.returned.managementNo ?? mock.detail.managementNo, mock.returned.id ?? id));
       return;
     }
     await route.fulfill({ status: 405, body: '' });
@@ -190,7 +193,7 @@ async function mockApis(page: Page, base: Detail = detail()): Promise<Mock> {
       return;
     }
     await mock.saveGate;
-    await respond(route, mock.saveReply, summary(String(body.managementNo), 777), 201);
+    await respond(route, mock.saveReply, summary(mock.returned.managementNo ?? String(body.managementNo), mock.returned.id ?? 777), 201);
   });
   return mock;
 }
@@ -242,6 +245,16 @@ async function choose(page: Page, label: string, option: string) {
 /** 選択欄に出ている文字 */
 function selectText(page: Page, label: string): Locator {
   return page.getByRole('combobox', { name: new RegExp(`^${label}`) });
+}
+
+/** 権限項目を外した状態にする（画面を開く前に呼ぶ。A-03 の返事を差し替える） */
+async function withoutPermissions(page: Page, removed: string[]) {
+  await page.route('**/api/auth/me', async (route) => {
+    const response = await route.fetch();
+    const json = await response.json();
+    json.data.permissions = (json.data.permissions as string[]).filter((p) => !removed.includes(p));
+    await route.fulfill({ response, json });
+  });
 }
 
 /** 総務としてログインし、備品の API を差し替えて、登録の画面を開く */
@@ -547,8 +560,9 @@ test.describe('S-09 備品登録・編集（PC）', () => {
   });
 
   test.describe('登録：送る値と成功のあと', () => {
-    test('すべて入れて押すと、C-03 に画面設計どおりの値が送られ、緑の帯が出て、S-08 のアドレスに移る', async ({ page }) => {
+    test('すべて入れて押すと、C-03 に画面設計どおりの値が送られ、緑の帯が出て、S-08 のアドレスに移る（帯の管理番号と id は、C-03 が返した値）', async ({ page }) => {
       const mock = await openNew(page);
+      mock.returned = { id: 888, managementNo: 'RET-1' };
       await requiredField(page, '管理番号').fill('  M0001  ');
       await choose(page, '種別', 'モニター');
       await field(page, 'メーカー').fill(' Dell ');
@@ -562,8 +576,9 @@ test.describe('S-09 備品登録・編集（PC）', () => {
       await field(page, '保証期日').fill('2028-03-31');
       await field(page, '備考').fill('  新品  ');
       await submitButton(page, '登録する').click();
-      await expect(page).toHaveURL('/equipment/777');
-      await expect(bar(page)).toHaveText('登録しました（M0001）');
+      await expect(page).toHaveURL('/equipment/888');
+      await expect(bar(page)).toHaveText('登録しました（RET-1）');
+      await expect(bar(page)).toHaveAttribute('role', 'status');
       expect(mock.postBodies).toEqual([
         {
           managementNo: 'M0001',
@@ -622,7 +637,7 @@ test.describe('S-09 備品登録・編集（PC）', () => {
   test.describe('登録：操作できなかったとき（C-03）', () => {
     test('400（管理番号の重なり）：管理番号の欄の下にサーバーの文が出て、画面は開いたまま。入力は残る。直すと文が消える', async ({ page }) => {
       const mock = await openNew(page);
-      mock.saveReply = { status: 400, message: '入力に誤りがあります', errors: [{ field: 'managementNo', message: MSG.duplicated }] };
+      mock.saveReply = { status: 400, message: '入力内容に誤りがあります。', errors: [{ field: 'managementNo', message: MSG.duplicated }] };
       await requiredField(page, '管理番号').fill('A001');
       await field(page, 'メーカー').fill('Dell');
       await submitButton(page, '登録する').click();
@@ -642,7 +657,7 @@ test.describe('S-09 備品登録・編集（PC）', () => {
 
     test('400（サーバーが、画面と違う数え方で文字数の誤りと答えた）：その欄の下にサーバーの文が出る', async ({ page }) => {
       const mock = await openNew(page);
-      mock.saveReply = { status: 400, message: '入力に誤りがあります', errors: [{ field: 'maker', message: MSG.makerTooLong }] };
+      mock.saveReply = { status: 400, message: '入力内容に誤りがあります。', errors: [{ field: 'maker', message: MSG.makerTooLong }] };
       await requiredField(page, '管理番号').fill('A001');
       await submitButton(page, '登録する').click();
       await expect(field(page, 'メーカー')).toHaveAccessibleDescription(MSG.makerTooLong);
@@ -651,10 +666,10 @@ test.describe('S-09 備品登録・編集（PC）', () => {
 
     test('400（欄の名前がない）：赤の帯にサーバーの文が出る', async ({ page }) => {
       const mock = await openNew(page);
-      mock.saveReply = { status: 400, message: '入力に誤りがあります' };
+      mock.saveReply = { status: 400, message: '入力内容に誤りがあります。' };
       await requiredField(page, '管理番号').fill('A001');
       await submitButton(page, '登録する').click();
-      await expect(bar(page)).toHaveText('入力に誤りがあります');
+      await expect(bar(page)).toHaveText('入力内容に誤りがあります。');
       await expect(bar(page)).toHaveAttribute('role', 'alert');
       await expect(page).toHaveURL('/equipment/new');
     });
@@ -725,7 +740,19 @@ test.describe('S-09 備品登録・編集（PC）', () => {
       await expect(page.getByRole('heading', { name: '備品一覧' })).toBeVisible();
     });
 
-    test('アドレスを直接開いたとき（前の画面がない）：登録のキャンセルは S-07 に戻る', async ({ page }) => {
+    test('前の画面（S-07。探す条件が URL にある）から開いたら、キャンセルで、その条件のまま戻る（履歴で1つ戻る）', async ({ page }) => {
+      await loginAs(page, 'soumu');
+      await mockApis(page);
+      await page.goto('/equipment?keyword=abc');
+      await expect(page.getByRole('heading', { name: '備品一覧' })).toBeVisible();
+      await page.getByRole('button', { name: '＋ 新規登録' }).click();
+      await expect(page).toHaveURL('/equipment/new');
+      await cancelButton(page).click();
+      await expect(page).toHaveURL('/equipment?keyword=abc');
+    });
+
+    test('アドレスを直接開いたとき（前の画面の記録がない）：登録のキャンセルは S-07 に戻る', async ({ page }) => {
+      // openNew は、ログインのあと、アドレスを開き直す（goto）ので、画面を開き直したのと同じで、前の画面の記録はない
       await openNew(page);
       await cancelButton(page).click();
       await expect(page).toHaveURL('/equipment');
@@ -767,7 +794,7 @@ test.describe('S-09 備品登録・編集（PC）', () => {
       await expect(page.getByRole('dialog')).toBeVisible();
     });
 
-    test('確認の窓の外を押すと、閉じるだけで戻らない', async ({ page }) => {
+    test('確認が出ているとき Esc キーを押すと、閉じるだけで戻らない。入力は残る', async ({ page }) => {
       await openNew(page);
       await field(page, 'メーカー').fill('Dell');
       await cancelButton(page).click();
@@ -775,6 +802,7 @@ test.describe('S-09 備品登録・編集（PC）', () => {
       await page.keyboard.press('Escape');
       await expect(page.getByRole('dialog')).toHaveCount(0);
       await expect(page).toHaveURL('/equipment/new');
+      await expect(field(page, 'メーカー')).toHaveValue('Dell');
     });
   });
 
@@ -798,9 +826,32 @@ test.describe('S-09 備品登録・編集（PC）', () => {
       expect(mock.getCount).toBe(0);
     });
 
-    test('ログインしていないと、ログイン画面に移る（移ったあとは redirect に戻る）', async ({ page }) => {
+    test('ログインしていないと、ログイン画面に移る（アドレスの redirect に、開こうとした画面が付く）', async ({ page }) => {
       await page.goto('/equipment/new');
       await expect(page).toHaveURL(/\/login\?redirect=/);
+      expect(decodeURIComponent(new URL(page.url()).searchParams.get('redirect') ?? '')).toBe('/equipment/new');
+    });
+
+    test('登録の権限（EQUIPMENT_CREATE）だけがない人：登録は S-19（権限がない）、編集は開ける', async ({ page }) => {
+      await loginAs(page, 'soumu');
+      await withoutPermissions(page, ['EQUIPMENT_CREATE']);
+      const mock = await mockApis(page);
+      await page.goto('/equipment/new');
+      await expect(page.getByTestId('error-page')).toHaveAttribute('data-kind', 'forbidden');
+      expect(mock.categoryCalls).toBe(0);
+      await page.goto('/equipment/101/edit');
+      await expect(page.getByTestId('management-no-view')).toBeVisible();
+    });
+
+    test('編集の権限（EQUIPMENT_UPDATE）だけがない人：編集は S-19（権限がない。備品の API も呼ばない）、登録は開ける', async ({ page }) => {
+      await loginAs(page, 'soumu');
+      await withoutPermissions(page, ['EQUIPMENT_UPDATE']);
+      const mock = await mockApis(page);
+      await page.goto('/equipment/101/edit');
+      await expect(page.getByTestId('error-page')).toHaveAttribute('data-kind', 'forbidden');
+      expect(mock.getCount).toBe(0);
+      await page.goto('/equipment/new');
+      await expect(requiredField(page, '管理番号')).toBeVisible();
     });
 
     for (const id of ['0', '-1', 'abc', '01', '1.5', '1'.repeat(19)]) {
@@ -884,7 +935,7 @@ test.describe('S-09 備品登録・編集（PC）', () => {
       await expect(page.getByRole('option')).toHaveText(['管理中', '廃棄', '不明']);
     });
 
-    test('管理状態が廃棄の備品：廃棄日が入った状態で、入力できる。管理中なら、廃棄日は入力できない', async ({ page }) => {
+    test('管理状態が廃棄の備品：廃棄日が入った状態で、入力できる', async ({ page }) => {
       await openEdit(page, detail({ status: 'DISPOSED', disposedOn: '2026-10-01' }));
       await expect(selectText(page, '管理状態')).toHaveText('廃棄');
       await expect(field(page, '廃棄日')).toBeEnabled();
@@ -915,6 +966,10 @@ test.describe('S-09 備品登録・編集（PC）', () => {
 
     test('狭い画面（幅 400px）：欄が縦に並び、横にスクロールしない', async ({ page }) => {
       await openEdit(page);
+      // 広いときは、メーカーとモデルが横に並ぶ（同じ高さ）
+      const wideMaker = await field(page, 'メーカー').boundingBox();
+      const wideModel = await field(page, 'モデル').boundingBox();
+      expect(wideMaker && wideModel && Math.abs(wideModel.y - wideMaker.y) < 2 && wideModel.x > wideMaker.x).toBe(true);
       await page.setViewportSize({ width: 400, height: 900 });
       const maker = await field(page, 'メーカー').boundingBox();
       const model = await field(page, 'モデル').boundingBox();
@@ -995,7 +1050,20 @@ test.describe('S-09 備品登録・編集（PC）', () => {
       await field(page, '廃棄日').fill(japanDate(0));
       await submitButton(page, '保存する').click();
       await expect(page.getByText(MSG.lentCannotDispose)).toBeVisible();
+      await expect(page.getByRole('combobox', { name: /^管理状態/ })).toHaveAttribute('aria-invalid', 'true');
       expect(mock.putBodies).toEqual([]);
+    });
+
+    test('サーバーが、管理状態の誤り（画面を開いたあとに貸し出された）を 400 で返した：管理状態の欄の下にサーバーの文が出る', async ({ page }) => {
+      const mock = await openEdit(page);
+      mock.saveReply = { status: 400, message: '入力内容に誤りがあります。', errors: [{ field: 'status', message: MSG.lentCannotDispose }] };
+      await choose(page, '管理状態', '廃棄');
+      await field(page, '廃棄日').fill(japanDate(0));
+      await submitButton(page, '保存する').click();
+      await expect(page.getByText(MSG.lentCannotDispose)).toBeVisible();
+      await expect(page.getByRole('combobox', { name: /^管理状態/ })).toHaveAttribute('aria-invalid', 'true');
+      await expect(bar(page)).toHaveCount(0);
+      expect(mock.putBodies).toHaveLength(1);
     });
 
     test('貸出中の備品でも、不明にはできる（廃棄にしなければ送れる）', async ({ page }) => {
@@ -1090,11 +1158,13 @@ test.describe('S-09 備品登録・編集（PC）', () => {
       expect(mock.putBodies[0].body).toMatchObject({ status: 'MANAGED', disposedOn: null });
     });
 
-    test('帯の文の管理番号は、C-04 が返した managementNo。Enter キーでも保存できる', async ({ page }) => {
+    test('帯の管理番号と、移り先の id は、C-04 が返した値（C-02 の値やアドレスの id ではない）。Enter キーでも保存できる。成功の帯は緑（role=status）', async ({ page }) => {
       const mock = await openEdit(page, detail({ managementNo: 'M0042' }));
+      mock.returned = { id: 202, managementNo: 'RET-42' };
       await field(page, 'メーカー').press('Enter');
-      await expect(page).toHaveURL('/equipment/101');
-      await expect(bar(page)).toHaveText('保存しました（M0042）');
+      await expect(page).toHaveURL('/equipment/202');
+      await expect(bar(page)).toHaveText('保存しました（RET-42）');
+      await expect(bar(page)).toHaveAttribute('role', 'status');
       expect(mock.putBodies).toHaveLength(1);
     });
   });
@@ -1144,7 +1214,7 @@ test.describe('S-09 備品登録・編集（PC）', () => {
 
     test('400（入力の誤り）：サーバーの文が、その欄の下に出る', async ({ page }) => {
       const mock = await openEdit(page);
-      mock.saveReply = { status: 400, message: '入力に誤りがあります', errors: [{ field: 'purchasedOn', message: MSG.purchasedOnFuture }] };
+      mock.saveReply = { status: 400, message: '入力内容に誤りがあります。', errors: [{ field: 'purchasedOn', message: MSG.purchasedOnFuture }] };
       await submitButton(page, '保存する').click();
       await expect(field(page, '購入日')).toHaveAccessibleDescription(MSG.purchasedOnFuture);
       await expect(bar(page)).toHaveCount(0);
