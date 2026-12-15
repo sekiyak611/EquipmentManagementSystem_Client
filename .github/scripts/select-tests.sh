@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+# 変えた機能のテストだけを決める（ZPOP-462。CLAUDE.md 6章）。
+# 使い方：bash .github/scripts/select-tests.sh [差分の範囲]
+#   差分の範囲の初めの値は origin/release/main...HEAD（プルリクエストの、変えたファイル）。
+# 出力（1行）：
+#   ALL                    … 全件を動かす（機能の外のものを変えたとき、決められないとき）
+#   tests/auth tests/equipment/mine ...  … 動かすテストのフォルダ（またはファイル）
+#   NONE                   … 動かすテストはない（ドキュメントだけを変えたとき）
+# 決め方（features と tests は、同じ形のフォルダに分けてある。.claude/rules/react.md 4.3）：
+#   src/features/<a>/<b>/…  → tests/<a>/<b>（なければ tests/<a>）
+#   tests/<a>/<b>/…spec.ts  → そのファイル
+#   ドキュメントだけ（*.md、.claude/）、src/routes.tsx・メニュー（src/common/components/menuItems.ts。機能ごとに1行足すだけの共有ファイル。CLAUDE.md 9章） → 動かすテストを足さない
+#   それ以外（src/common、src/dev、tests/support、package.json、設定、.github など） → ALL
+set -euo pipefail
+
+range="${1:-origin/release/main...HEAD}"
+files="$(git diff --name-only "$range")"
+
+if [ -z "$files" ]; then
+  echo ALL
+  exit 0
+fi
+
+targets=""
+add() {
+  case " $targets " in
+    *" $1 "*) ;;
+    *) targets="$targets $1" ;;
+  esac
+}
+
+while IFS= read -r f; do
+  case "$f" in
+    *.md|.claude/*|.gitignore) ;;
+    src/routes.tsx|src/common/components/menuItems.ts) ;;
+    src/features/*/*/*)
+      rest="${f#src/features/}"
+      a="${rest%%/*}"; rest="${rest#*/}"; b="${rest%%/*}"
+      if [ -d "tests/$a/$b" ]; then add "tests/$a/$b"
+      elif [ -d "tests/$a" ]; then add "tests/$a"
+      else echo ALL; exit 0
+      fi
+      ;;
+    tests/support/*) echo ALL; exit 0 ;;
+    tests/*.spec.ts|tests/*/*.spec.ts|tests/*/*/*.spec.ts)
+      # 消したテストのファイルは、動かせない
+      [ -f "$f" ] && add "$f"
+      ;;
+    *) echo ALL; exit 0 ;;
+  esac
+done <<< "$files"
+
+targets="${targets# }"
+if [ -z "$targets" ]; then echo NONE; else echo "$targets"; fi
