@@ -9,12 +9,15 @@
 # 決め方（features と tests は、同じ形のフォルダに分けてある。.claude/rules/react.md 4.3）：
 #   src/features/<a>/<b>/…  → tests/<a>/<b>（なければ tests/<a>）
 #   tests/<a>/<b>/…spec.ts  → そのファイル
-#   ドキュメントだけ（*.md、.claude/）、src/routes.tsx・メニュー（src/common/components/menuItems.ts。機能ごとに1行足すだけの共有ファイル。CLAUDE.md 9章） → 動かすテストを足さない
+#   src/routes.tsx・メニュー（src/common/components/menuItems.ts。機能ごとに1行足すだけの共有ファイル。CLAUDE.md 9章）
+#                           → tests/common と tests/auth も動かす（ログインの確認・エラー画面・メニューの仕組みのテスト）
+#   ドキュメントだけ（*.md、.claude/） → 動かすテストを足さない
 #   それ以外（src/common、src/dev、tests/support、package.json、設定、.github など） → ALL
 set -euo pipefail
 
 range="${1:-origin/release/main...HEAD}"
-files="$(git diff --name-only "$range")"
+# 名前を変えたファイルは、もとの名前も出す（--no-renames）
+files="$(git diff --no-renames --name-only "$range")"
 
 if [ -z "$files" ]; then
   echo ALL
@@ -32,7 +35,12 @@ add() {
 while IFS= read -r f; do
   case "$f" in
     *.md|.claude/*|.gitignore) ;;
-    src/routes.tsx|src/common/components/menuItems.ts) ;;
+    src/routes.tsx|src/common/components/menuItems.ts)
+      # 機能ごとに1行足すだけの共有ファイルだが、ログインの確認・エラー画面・見つからない画面・メニューの仕組みも入っている。
+      # 全件にはせず、その仕組みのテスト（tests/common・tests/auth）を足す
+      add tests/common
+      add tests/auth
+      ;;
     src/features/*/*/*)
       rest="${f#src/features/}"
       a="${rest%%/*}"; rest="${rest#*/}"; b="${rest%%/*}"
@@ -44,7 +52,7 @@ while IFS= read -r f; do
     tests/support/*) echo ALL; exit 0 ;;
     tests/*.spec.ts|tests/*/*.spec.ts|tests/*/*/*.spec.ts)
       # 消したテストのファイルは、動かせない
-      [ -f "$f" ] && add "$f"
+      if [ -f "$f" ]; then add "$f"; fi
       ;;
     *) echo ALL; exit 0 ;;
   esac
