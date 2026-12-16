@@ -1,4 +1,6 @@
-# Client の型の確かめと、画面のテスト（Playwright）を、プルリクエストのたびに全件動かす（ZPOP-433）。
+# Client の型の確かめと、画面のテスト（Playwright）を、プルリクエストのたびに動かす（ZPOP-433）。
+# 動かすテストは、変えた機能のテストだけ（ZPOP-462）。src/common・設定などを変えたとき、手で動かしたときは、全件。
+# 決め方は .github/scripts/select-tests.sh。
 # 画面のテストは Server も使うので、隣に Server（release/main）を取ってきて、テスト用の設定で起動する（playwright.config.ts）。
 # テスト用のデータベースは、この中で MySQL 8.4 を起動して使う。秘密の値は使わない（テスト用のダミーだけ）。
 # 赤なら、マージしない（CLAUDE.md 6章）。
@@ -45,6 +47,9 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
+        with:
+          # 変えたファイルを調べるために、履歴も取ってくる
+          fetch-depth: 0
 
       # playwright.config.ts が、隣のフォルダ（../EquipmentManagementSystem_Server）で Server を起動するため、そこに置く
       - name: Server（release/main）を取ってくる
@@ -84,8 +89,31 @@ jobs:
       - name: Playwright のブラウザを入れる
         run: npx playwright install --with-deps chromium
 
-      - name: 画面のテストを全件動かす
-        run: npx playwright test
+      # 変えた機能のテストだけを決める。ALL は全件。手で動かしたとき（workflow_dispatch）は、全件
+      - name: 動かすテストを決める
+        id: select
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            git fetch --no-tags origin "${{ github.base_ref }}"
+            tests="$(bash .github/scripts/select-tests.sh "origin/${{ github.base_ref }}...HEAD")"
+          else
+            tests=ALL
+          fi
+          echo "動かすテスト：$tests"
+          echo "tests=$tests" >> "$GITHUB_OUTPUT"
+
+      - name: 画面のテストを動かす（変えた機能だけ。ALL なら全件）
+        env:
+          TESTS: ${{ steps.select.outputs.tests }}
+        run: |
+          if [ "$TESTS" = "ALL" ]; then
+            npx playwright test
+          elif [ "$TESTS" = "NONE" ]; then
+            echo "動かすテストはありません（ドキュメントだけの変更）"
+          else
+            # shellcheck disable=SC2086
+            npx playwright test $TESTS
+          fi
 
       # 失敗したときだけ、結果（レポートと、各テストの最後の画面・操作の記録）を残す
       - name: 失敗したときの結果を残す
