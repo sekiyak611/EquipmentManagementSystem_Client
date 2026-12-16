@@ -42,7 +42,18 @@ export type CategoryOptionResponse = {
   initial: string | null;
 };
 
-/** C-02 備品1件の data（loans は S-09 では使わないので書かない。S-08 の詳細設計で足す。詳細設計 S-09 の7章） */
+/** C-02 の loans の1件（貸出履歴。新しい順に最大5件。詳細設計 S-08 の7章） */
+export type LoanHistoryResponse = {
+  id: number;
+  borrowerName: string;
+  lentOn: string;
+  dueOn: string | null;
+  /** 返却していなければ null */
+  returnedOn: string | null;
+  memo: string | null;
+};
+
+/** C-02 備品1件の data（loans は S-08 の貸出履歴。詳細設計 S-08 の7章） */
 export type EquipmentDetailResponse = {
   id: number;
   managementNo: string;
@@ -68,6 +79,8 @@ export type EquipmentDetailResponse = {
   borrowerName: string | null;
   /** C-04 に送り返す番号（楽観ロック） */
   version: number;
+  /** 貸出履歴。新しい順に最大5件（返却日が空の1件があれば先頭） */
+  loans: LoanHistoryResponse[];
 };
 
 /** C-03 備品を登録する の本文（詳細設計 S-09 の7章）。管理状態・最終確認日・廃棄日は送らない */
@@ -92,4 +105,47 @@ export type EquipmentUpdateRequest = Omit<EquipmentCreateRequest, 'managementNo'
   /** status が DISPOSED のときだけ値、それ以外は null */
   disposedOn: string | null;
   version: number;
+};
+
+/** C-07 貸出を登録する の本文（詳細設計 S-08 の7章） */
+export type EquipmentLoanRequest = {
+  userId: number;
+  /** 2026-12-01 の形 */
+  lentOn: string;
+  /** 2026-12-20 の形。なければ null */
+  dueOn: string | null;
+};
+
+/** C-08 返却を登録する の本文 */
+export type EquipmentReturnRequest = {
+  /** 2026-12-10 の形 */
+  returnedOn: string;
+  /** 前後の空白を取り除いた文字。なければ null */
+  memo: string | null;
+};
+
+/** C-07・C-08 が返す貸出履歴の1件 */
+export type EquipmentLoanResponse = {
+  id: number;
+  equipmentId: number;
+  managementNo: string;
+  userId: number;
+  borrowerName: string;
+  lentOn: string;
+  dueOn: string | null;
+  returnedOn: string | null;
+  memo: string | null;
+};
+
+/** G-07 借用者の候補の1件 */
+export type UserOptionResponse = {
+  id: number;
+  name: string;
+  email: string;
+};
+
+/** C-05 の警告の data（削除はしていない。messages の文を、すべて出す） */
+export type DeleteWarningResponse = {
+  warning: true;
+  messages: string[];
 };

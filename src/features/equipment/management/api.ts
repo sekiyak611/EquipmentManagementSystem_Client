@@ -1,13 +1,18 @@
 // management の API の呼び出し（詳細設計 equipment/management/S-07_備品一覧.md 7章）
-import { apiGet, apiPost, apiPut } from '../../../common/api/client';
+import { apiDelete, apiGet, apiPost, apiPut } from '../../../common/api/client';
 import { toApiQuery, type SearchConditions } from './components/searchConditions';
 import type {
   CategoryOptionResponse,
+  DeleteWarningResponse,
   EquipmentCreateRequest,
   EquipmentDetailResponse,
   EquipmentListResponse,
+  EquipmentLoanRequest,
+  EquipmentLoanResponse,
+  EquipmentReturnRequest,
   EquipmentSummaryResponse,
   EquipmentUpdateRequest,
+  UserOptionResponse,
 } from './types';
 
 /** C-01 備品を探す（探す条件で絞り込んだ、1ページ分の一覧） */
@@ -38,4 +43,29 @@ export function createEquipment(request: EquipmentCreateRequest): Promise<Equipm
 /** C-04 備品を変える。変えたあとの備品の1件（C-01 と同じ形）が返る */
 export function updateEquipment(id: number, request: EquipmentUpdateRequest): Promise<EquipmentSummaryResponse> {
   return apiPut<EquipmentSummaryResponse>(`/api/equipment/${id}`, request);
+}
+
+/**
+ * C-05 備品を削除する（S-08）。削除できたら null。警告のとき（管理状態が廃棄・不明）は、削除せずに DeleteWarningResponse が返る。
+ * 「それでも削除する」のときだけ warningConfirmed=true を付ける
+ */
+export function deleteEquipment(id: number, warningConfirmed: boolean): Promise<DeleteWarningResponse | null> {
+  const query = warningConfirmed ? '?warningConfirmed=true' : '';
+  return apiDelete<DeleteWarningResponse | null>(`/api/equipment/${id}${query}`);
+}
+
+/** C-07 貸出を登録する（S-08。総務が、借用者を選んで登録する） */
+export function createEquipmentLoan(id: number, request: EquipmentLoanRequest): Promise<EquipmentLoanResponse> {
+  return apiPost<EquipmentLoanResponse>(`/api/equipment/${id}/loans`, request);
+}
+
+/** C-08 返却を登録する（S-08） */
+export function returnEquipment(id: number, request: EquipmentReturnRequest): Promise<EquipmentLoanResponse> {
+  return apiPost<EquipmentLoanResponse>(`/api/equipment/${id}/return`, request);
+}
+
+/** G-07 借用者の候補（氏名かメールアドレスで探す。最大20件。keyword が空なら送らない） */
+export function getUserOptions(keyword: string): Promise<UserOptionResponse[]> {
+  const query = keyword === '' ? '' : `?keyword=${encodeURIComponent(keyword)}`;
+  return apiGet<UserOptionResponse[]>(`/api/users/options${query}`);
 }

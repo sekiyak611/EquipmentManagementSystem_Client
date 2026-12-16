@@ -28,7 +28,7 @@ export function rowBackground(status: EquipmentSummaryResponse['status']) {
 }
 
 /** 最終確認日の黄色。今月確認済みでないとき（未記入・先月以前）。管理状態に関わらず付ける（10章 No.9） */
-export function unconfirmedBackground(item: EquipmentSummaryResponse) {
+export function unconfirmedBackground(item: Pick<EquipmentSummaryResponse, 'confirmedThisMonth'>) {
   return (theme: Theme): string | undefined =>
     item.confirmedThisMonth ? undefined : alpha(theme.palette.warning.main, 0.3);
 }
