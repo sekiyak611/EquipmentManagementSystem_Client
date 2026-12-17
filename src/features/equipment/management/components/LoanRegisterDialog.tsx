@@ -35,6 +35,8 @@ type FieldErrors = { borrower: string | null; lentOn: string | null; dueOn: stri
 const NO_ERRORS: FieldErrors = { borrower: null, lentOn: null, dueOn: null };
 
 type LoanRegisterDialogProps = {
+  /** URL の id（文字のまま。API のパスに使う。応答の equipment.id は、数にすると丸まるので、パスには使わない） */
+  equipmentId: string;
   equipment: EquipmentDetailResponse;
   /** キャンセルを押したとき・窓の外を押したとき（処理中でないときだけ） */
   onClose: () => void;
@@ -44,7 +46,7 @@ type LoanRegisterDialogProps = {
   onFailed: (error: ApiError) => void;
 };
 
-export function LoanRegisterDialog({ equipment, onClose, onRegistered, onFailed }: LoanRegisterDialogProps) {
+export function LoanRegisterDialog({ equipmentId, equipment, onClose, onRegistered, onFailed }: LoanRegisterDialogProps) {
   const message = useMessage();
   const [borrower, setBorrower] = useState<UserOptionResponse | null>(null);
   // 借用者の欄に見えている文字。選んだ人の表示と違うとき（選んだあとに打ち直した）は、選んでいないのと同じに扱う
@@ -103,7 +105,7 @@ export function LoanRegisterDialog({ equipment, onClose, onRegistered, onFailed 
     }
     setSubmitting(true);
     try {
-      const loan = await createEquipmentLoan(equipment.id, {
+      const loan = await createEquipmentLoan(equipmentId, {
         userId: borrower.id,
         lentOn,
         dueOn: dueOn === '' ? null : dueOn,

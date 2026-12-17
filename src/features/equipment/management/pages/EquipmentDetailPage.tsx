@@ -42,7 +42,8 @@ export function EquipmentDetailPage() {
     // 数でない id は、見つからないのと同じに見せる。API は呼ばない
     return <ErrorPage kind="notFound" />;
   }
-  return <EquipmentDetailLoader key={idParam} id={Number(idParam)} />;
+  // id は、URL の文字のまま持つ（18桁の id は、数にすると丸まって、別の id になるため。障害 ZPOP-463）
+  return <EquipmentDetailLoader key={idParam} id={idParam} />;
 }
 
 /** 失敗したあとの画面の動き（9.2、10章 No.21）。keep＝ダイアログは開いたまま、close＝閉じる、refresh＝閉じて最新にする */
@@ -54,7 +55,7 @@ function followUpOf(error: ApiError): 'keep' | 'close' | 'refresh' {
 }
 
 /** 備品1件と貸出履歴（C-02）を読んでから、画面を出す */
-function EquipmentDetailLoader({ id }: { id: number }) {
+function EquipmentDetailLoader({ id }: { id: string }) {
   const { data, loading, error, reload } = useApi(() => getEquipment(id), [id]);
 
   // 読み直しの段階。useApi の loading が true になるのは、reload() の1回あとなので、その間も操作のボタンを押せなくする（S-07 の10章 No.23）
@@ -83,17 +84,19 @@ function EquipmentDetailLoader({ id }: { id: number }) {
       </Box>
     );
   }
-  return <EquipmentDetail equipment={data} refreshing={refreshPhase !== 'idle'} refresh={refresh} />;
+  return <EquipmentDetail equipmentId={id} equipment={data} refreshing={refreshPhase !== 'idle'} refresh={refresh} />;
 }
 
 type EquipmentDetailProps = {
+  /** URL の id（文字のまま。API のパスと「編集」の移り先には、応答の equipment.id ではなく、これを使う。数にすると大きい id が丸まるため） */
+  equipmentId: string;
   equipment: EquipmentDetailResponse;
   /** 読み直し中か（操作のボタンを押せなくする） */
   refreshing: boolean;
   refresh: () => void;
 };
 
-function EquipmentDetail({ equipment, refreshing, refresh }: EquipmentDetailProps) {
+function EquipmentDetail({ equipmentId, equipment, refreshing, refresh }: EquipmentDetailProps) {
   const { me } = useAuth();
   const message = useMessage();
   const navigate = useNavigate();
@@ -140,7 +143,7 @@ function EquipmentDetail({ equipment, refreshing, refresh }: EquipmentDetailProp
     message.clear();
     setBusy(true);
     try {
-      await confirmEquipment(equipment.id);
+      await confirmEquipment(equipmentId);
       message.success(`確認しました（${equipment.managementNo}）`);
       refresh();
     } catch (e) {
@@ -187,7 +190,7 @@ function EquipmentDetail({ equipment, refreshing, refresh }: EquipmentDetailProp
   const handleDelete = async () => {
     setBusy(true);
     try {
-      const result = await deleteEquipment(equipment.id, deleteStage === 'warning');
+      const result = await deleteEquipment(equipmentId, deleteStage === 'warning');
       if (result === null || result.warning !== true) {
         setDeleteStage('closed');
         message.success(`削除しました（${equipment.managementNo}）`);
@@ -242,7 +245,7 @@ function EquipmentDetail({ equipment, refreshing, refresh }: EquipmentDetailProp
               <Button
                 variant="outlined"
                 disabled={locked}
-                onClick={() => navigate(`/equipment/${equipment.id}/edit`)}
+                onClick={() => navigate(`/equipment/${equipmentId}/edit`)}
                 sx={{ minHeight: 44 }}
               >
                 編集
@@ -294,6 +297,7 @@ function EquipmentDetail({ equipment, refreshing, refresh }: EquipmentDetailProp
       {/* 開いているときだけ出す（開くたびに作り直す。入力欄を最初の値に戻すため） */}
       {lendOpen && (
         <LoanRegisterDialog
+          equipmentId={equipmentId}
           equipment={equipment}
           onClose={() => setLendOpen(false)}
           onRegistered={handleLendRegistered}
@@ -302,6 +306,7 @@ function EquipmentDetail({ equipment, refreshing, refresh }: EquipmentDetailProp
       )}
       {returnOpen && (
         <ReturnRegisterDialog
+          equipmentId={equipmentId}
           equipment={equipment}
           onClose={() => setReturnOpen(false)}
           onRegistered={handleReturnRegistered}
