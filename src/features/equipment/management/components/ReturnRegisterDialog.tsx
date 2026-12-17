@@ -28,6 +28,8 @@ type FieldErrors = { returnedOn: string | null; memo: string | null };
 const NO_ERRORS: FieldErrors = { returnedOn: null, memo: null };
 
 type ReturnRegisterDialogProps = {
+  /** URL の id（文字のまま。API のパスに使う。応答の equipment.id は、数にすると丸まるので、パスには使わない） */
+  equipmentId: string;
   equipment: EquipmentDetailResponse;
   onClose: () => void;
   /** 返却を登録できたとき。サーバーが返した貸出履歴を渡す */
@@ -36,7 +38,7 @@ type ReturnRegisterDialogProps = {
   onFailed: (error: ApiError) => void;
 };
 
-export function ReturnRegisterDialog({ equipment, onClose, onRegistered, onFailed }: ReturnRegisterDialogProps) {
+export function ReturnRegisterDialog({ equipmentId, equipment, onClose, onRegistered, onFailed }: ReturnRegisterDialogProps) {
   const message = useMessage();
   const [returnedOn, setReturnedOn] = useState(() => todayInJapanIso());
   const [memo, setMemo] = useState('');
@@ -70,7 +72,7 @@ export function ReturnRegisterDialog({ equipment, onClose, onRegistered, onFaile
     setErrors(NO_ERRORS);
     setSubmitting(true);
     try {
-      const loan = await returnEquipment(equipment.id, { returnedOn, memo: trimmed === '' ? null : trimmed });
+      const loan = await returnEquipment(equipmentId, { returnedOn, memo: trimmed === '' ? null : trimmed });
       onRegistered(loan);
     } catch (e) {
       const error = e instanceof ApiError ? e : new ApiError(0, String(e), null);
