@@ -23,7 +23,8 @@ jobs:
   test:
     name: Client test
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # 全件（.github・src/common などを変えたとき）は、30分では終わらない（1260件ほど。2026-12-19 に確かめた）ので、60分にする
+    timeout-minutes: 60
     env:
       TZ: Asia/Tokyo
       # Server の secret.yml の代わり。Spring が環境変数から読む（ダミーの値。この CI の MySQL だけで使う）
