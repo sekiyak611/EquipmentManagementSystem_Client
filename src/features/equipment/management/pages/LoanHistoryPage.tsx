@@ -118,8 +118,9 @@ function LoanHistory({ canManage }: { canManage: boolean }) {
     if (list && refreshPhase === 'idle' && list.items.length === 0 && list.totalCount >= 1 && list.totalPages >= 1) {
       setSearchParams(toSearchParams({ ...conditions, page: list.totalPages }), { replace: true });
     }
-    // 条件（conditions）は query から決まる。list は、今の query で読んだものだけが入るので、list が変わったときだけ確かめればよい
-  }, [list]);
+    // 条件（conditions）は query から決まる。list は、今の query で読んだものだけが入る。
+    // 修正・取り消しのあとの読み直しでは、list が新しくなった時点では refreshPhase がまだ loading なので、idle に戻ったときにも確かめる
+  }, [list, refreshPhase]);
 
   /** 条件を URL に入れる。同じなら何もしない。履歴は積む（push）。直すときだけ置き換える */
   const go = (next: LoanHistoryConditions) => {
