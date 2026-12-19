@@ -840,11 +840,20 @@ test.describe('S-08 備品詳細（PC）', () => {
       await expect(page.getByRole('heading', { name: '備品登録・編集' })).toBeVisible();
     });
 
-    test('「すべての履歴を見る」：S-10 に、この管理番号で絞り込んで移る（/loans?managementNo=A001。S-10 ができるまでは、S-19「ページが見つかりません。」）', async ({ page }) => {
+    test('「すべての履歴を見る」：S-10 に、この管理番号で絞り込んで移る（/loans?managementNo=A001）', async ({ page }) => {
+      // D-01（S-10 の一覧）は、中身を見ないので、空の一覧を返す
+      const loanQueries: string[] = [];
+      await page.route(/\/api\/loans(\?.*)?$/, async (route) => {
+        loanQueries.push(new URL(route.request().url()).search);
+        await route.fulfill({
+          json: { status: 200, message: '', data: { items: [], page: 1, size: 50, totalCount: 0, totalPages: 0 }, errors: null },
+        });
+      });
       await open(page);
       await button(page, 'すべての履歴を見る').click();
       await expect(page).toHaveURL('/loans?managementNo=A001');
-      await expect(page.getByTestId('error-page')).toHaveText(ERROR_PAGE.notFound);
+      await expect(page.getByRole('heading', { name: '貸出履歴' })).toBeVisible();
+      expect(loanQueries).toEqual(['?managementNo=A001']);
     });
 
     test('管理番号に URL で使えない文字があるときも、管理番号は符号化して渡す', async ({ page }) => {
