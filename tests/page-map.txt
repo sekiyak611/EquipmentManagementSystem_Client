@@ -1,0 +1,10 @@
+# 画面（pages/ のファイル）と、その画面のテストの対応表。.github/scripts/tests-for-file.mjs が読む（CLAUDE.md 6章）。
+# 書き方：<画面のファイル> <動かすテスト（スペース区切り。複数でもよい）>
+# 変えたファイルを import している画面を、すべて見つけて、その画面のテストだけを動かす。
+# この表にない画面を通るファイルを変えたとき、表のテストのファイルが無いとき、import が読み取れないときは、そのまとまりのテストを全部動かす（見逃しは増えない）。
+# 画面を足したら、1行足す。ほかの画面のテストが、その画面に移る・その画面を使うときは、そのテストも並べる。
+# 一覧の画面：詳細・登録の画面のテストも、削除・保存のあとに一覧へ移り、一覧の見出しを確かめる
+src/features/equipment/management/pages/EquipmentListPage.tsx tests/equipment/management/equipment-list.spec.ts tests/equipment/management/equipment-detail.spec.ts tests/equipment/management/equipment-form.spec.ts
+src/features/equipment/management/pages/EquipmentDetailPage.tsx tests/equipment/management/equipment-detail.spec.ts
+# 登録・編集の画面：詳細の画面のテストが、「編集」で移り、見出しを確かめる
+src/features/equipment/management/pages/EquipmentFormPage.tsx tests/equipment/management/equipment-form.spec.ts tests/equipment/management/equipment-detail.spec.ts
