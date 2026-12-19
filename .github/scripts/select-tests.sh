@@ -47,7 +47,7 @@ while IFS= read -r f; do
     tests/page-map.txt) ;;
     src/features/*/*/*)
       # まず、そのファイルを使っている画面のテストだけに絞る。決められなければ、そのまとまりのテスト全部
-      picked="$(node .github/scripts/tests-for-file.mjs "$f")"
+      picked="$(node .github/scripts/tests-for-file.mjs "$f" || true)"
       if [ -n "$picked" ]; then
         for t in $picked; do add "$t"; done
       else
