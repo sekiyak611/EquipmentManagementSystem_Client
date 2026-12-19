@@ -854,7 +854,8 @@ test.describe('S-08 備品詳細（PC）', () => {
       await expect(page).toHaveURL('/loans?managementNo=A001');
       await expect(page.getByRole('heading', { name: '貸出履歴' })).toBeVisible();
       // 見出しは読み込みの前から出ているので、D-01 が呼ばれるのを待つ
-      await expect.poll(() => loanQueries).toEqual(['?managementNo=A001']);
+      // 開発用の画面は StrictMode で、読み込みが2回呼ばれることがある。呼び出しの中身が、すべて同じであることを確かめる
+      await expect.poll(() => [...new Set(loanQueries)]).toEqual(['?managementNo=A001']);
     });
 
     test('管理番号に URL で使えない文字があるときも、管理番号は符号化して渡す', async ({ page }) => {
