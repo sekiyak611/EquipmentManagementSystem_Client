@@ -73,9 +73,9 @@ export function isIsoDate(value: string): boolean {
   return /^\d{4}-\d{2}-\d{2}$/.test(value);
 }
 
-/** 借用者の欄に出す文字：「氏名（メールアドレス）」 */
+/** 借用者の欄に出す文字：「氏名（メールアドレス）」。メールアドレスが空のとき（S-10 の修正のダイアログの最初の借用者）は、氏名だけ */
 export function userOptionLabel(user: { name: string; email: string }): string {
-  return `${user.name}（${user.email}）`;
+  return user.email === '' ? user.name : `${user.name}（${user.email}）`;
 }
 
 /** メッセージの ○/○ に入れる日付（2026/10/05 の形） */

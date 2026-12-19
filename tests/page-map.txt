@@ -8,3 +8,6 @@ src/features/equipment/management/pages/EquipmentListPage.tsx tests/equipment/ma
 src/features/equipment/management/pages/EquipmentDetailPage.tsx tests/equipment/management/equipment-detail.spec.ts
 # 登録・編集の画面：詳細の画面のテストが、「編集」で移り、見出しを確かめる
 src/features/equipment/management/pages/EquipmentFormPage.tsx tests/equipment/management/equipment-form.spec.ts tests/equipment/management/equipment-detail.spec.ts
+# 貸出履歴の画面：詳細の画面のテストが、「すべての履歴を見る」で移り、見出しと呼び出しを確かめる。
+# 単体テストの工程で、loan-history.spec.ts を作ったら、ここに足す（ファイルがないうちは書かない。対応表のファイルが無いと、フォルダ全部になる）
+src/features/equipment/management/pages/LoanHistoryPage.tsx tests/equipment/management/equipment-detail.spec.ts
