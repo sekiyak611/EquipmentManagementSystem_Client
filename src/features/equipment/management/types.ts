@@ -149,3 +149,53 @@ export type DeleteWarningResponse = {
   warning: true;
   messages: string[];
 };
+
+/** D-01 貸出履歴を探す の items の1件（詳細設計 S-10 の7章） */
+export type LoanHistoryItemResponse = {
+  id: number;
+  equipmentId: number;
+  /** 削除済みの備品の履歴か */
+  equipmentDeleted: boolean;
+  managementNo: string;
+  categoryName: string;
+  maker: string | null;
+  model: string | null;
+  userId: number;
+  borrowerName: string;
+  lentOn: string;
+  dueOn: string | null;
+  /** 貸出中なら null */
+  returnedOn: string | null;
+  memo: string | null;
+  /** 返却予定日を過ぎても返却されていないか */
+  overdue: boolean;
+  /** 登録した人（SELF＝借用者本人、ADMIN＝総務） */
+  registeredBy: 'SELF' | 'ADMIN';
+  /** D-02 に送り返す番号（楽観ロック） */
+  version: number;
+};
+
+/** D-01 貸出履歴を探す の data */
+export type LoanHistoryListResponse = {
+  items: LoanHistoryItemResponse[];
+  page: number;
+  size: number;
+  totalCount: number;
+  /** 0件なら 0 */
+  totalPages: number;
+};
+
+/** D-02 貸出履歴を直す の本文。全部の項目を送って置き換える（空の項目は null で送る。空の文字は送らない） */
+export type LoanHistoryUpdateRequest = {
+  userId: number;
+  /** 2026-12-01 の形 */
+  lentOn: string;
+  dueOn: string | null;
+  returnedOn: string | null;
+  /** 前後の空白を取り除いた文字。なければ null */
+  memo: string | null;
+  version: number;
+};
+
+/** D-02 が返す、直した貸出履歴の1件（C-07・C-08 と同じ形。version は含まない） */
+export type LoanHistoryUpdateResponse = EquipmentLoanResponse;

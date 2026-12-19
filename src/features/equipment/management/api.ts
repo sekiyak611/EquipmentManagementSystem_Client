@@ -1,5 +1,6 @@
 // management の API の呼び出し（詳細設計 equipment/management/S-07_備品一覧.md 7章）
 import { apiDelete, apiGet, apiPost, apiPut } from '../../../common/api/client';
+import { toSearchParams as toLoanHistoryQuery, type LoanHistoryConditions } from './components/loanHistoryConditions';
 import { toApiQuery, type SearchConditions } from './components/searchConditions';
 import type {
   CategoryOptionResponse,
@@ -12,6 +13,9 @@ import type {
   EquipmentReturnRequest,
   EquipmentSummaryResponse,
   EquipmentUpdateRequest,
+  LoanHistoryListResponse,
+  LoanHistoryUpdateRequest,
+  LoanHistoryUpdateResponse,
   UserOptionResponse,
 } from './types';
 
@@ -71,4 +75,20 @@ export function returnEquipment(id: number | string, request: EquipmentReturnReq
 export function getUserOptions(keyword: string): Promise<UserOptionResponse[]> {
   const query = keyword === '' ? '' : `?keyword=${encodeURIComponent(keyword)}`;
   return apiGet<UserOptionResponse[]>(`/api/users/options${query}`);
+}
+
+/** D-01 貸出履歴を探す（探す条件で絞り込んだ、1ページ分。最初の値の条件は送らない。詳細設計 S-10 の7章 No.1） */
+export function getLoanHistory(conditions: LoanHistoryConditions): Promise<LoanHistoryListResponse> {
+  const query = toLoanHistoryQuery(conditions).toString();
+  return apiGet<LoanHistoryListResponse>(query === '' ? '/api/loans' : `/api/loans?${query}`);
+}
+
+/** D-02 貸出履歴を直す（S-10。直した貸出履歴の1件が返る） */
+export function updateLoanHistory(id: number, request: LoanHistoryUpdateRequest): Promise<LoanHistoryUpdateResponse> {
+  return apiPut<LoanHistoryUpdateResponse>(`/api/loans/${id}`, request);
+}
+
+/** D-03 貸出履歴を取り消す（S-10。返す値はない） */
+export function deleteLoanHistory(id: number): Promise<null> {
+  return apiDelete<null>(`/api/loans/${id}`);
 }
