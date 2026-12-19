@@ -7,7 +7,10 @@
 #   tests/auth tests/equipment/mine ...  … 動かすテストのフォルダ（またはファイル）
 #   NONE                   … 動かすテストはない（ドキュメントだけを変えたとき）
 # 決め方（features と tests は、同じ形のフォルダに分けてある。.claude/rules/react.md 4.3）：
-#   src/features/<a>/<b>/…  → tests/<a>/<b>（なければ tests/<a>）
+#   src/features/<a>/<b>/…  → そのファイルを（直接・間接に）使っている画面を、すべて見つけ、tests/page-map.txt に書いた、その画面のテストだけ
+#                           （決め方は .github/scripts/tests-for-file.mjs）。決められないとき（画面が見つからない・対応表にない画面がある）は、
+#                           tests/<a>/<b> のフォルダ全部（なければ tests/<a>）
+#   tests/page-map.txt      … 動かすテストを足さない（対応表そのものの変更。使うのは、上の行）
 #   tests/<a>/<b>/…spec.ts  → そのファイル
 #   src/routes.tsx・メニュー（src/common/components/menuItems.ts。機能ごとに1行足すだけの共有ファイル。CLAUDE.md 9章）
 #                           → tests/common と tests/auth も動かす（ログインの確認・エラー画面・メニューの仕組みのテスト）
@@ -41,12 +44,19 @@ while IFS= read -r f; do
       add tests/common
       add tests/auth
       ;;
+    tests/page-map.txt) ;;
     src/features/*/*/*)
-      rest="${f#src/features/}"
-      a="${rest%%/*}"; rest="${rest#*/}"; b="${rest%%/*}"
-      if [ -d "tests/$a/$b" ]; then add "tests/$a/$b"
-      elif [ -d "tests/$a" ]; then add "tests/$a"
-      else echo ALL; exit 0
+      # まず、そのファイルを使っている画面のテストだけに絞る。決められなければ、そのまとまりのテスト全部
+      picked="$(node .github/scripts/tests-for-file.mjs "$f")"
+      if [ -n "$picked" ]; then
+        for t in $picked; do add "$t"; done
+      else
+        rest="${f#src/features/}"
+        a="${rest%%/*}"; rest="${rest#*/}"; b="${rest%%/*}"
+        if [ -d "tests/$a/$b" ]; then add "tests/$a/$b"
+        elif [ -d "tests/$a" ]; then add "tests/$a"
+        else echo ALL; exit 0
+        fi
       fi
       ;;
     tests/support/*) echo ALL; exit 0 ;;
