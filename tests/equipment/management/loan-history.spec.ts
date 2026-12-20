@@ -686,6 +686,12 @@ test.describe('S-10 貸出履歴（PC）', () => {
       await lentToBox(page).fill('2026-10-01');
       await button(page, '検索').click();
       await expect(page.getByText(MSG.lentRange)).toBeVisible();
+      // 誤りの文は、終わりの欄のすぐ下に出る
+      const endBox = await lentToBox(page).boundingBox();
+      const messageBox = await page.getByText(MSG.lentRange).boundingBox();
+      expect(messageBox!.y).toBeGreaterThanOrEqual(endBox!.y + endBox!.height - 1);
+      expect(messageBox!.y).toBeLessThan(endBox!.y + endBox!.height + 30);
+      expect(Math.abs(messageBox!.x - endBox!.x)).toBeLessThan(20);
       await expectNotReloaded(page, mock);
       expect(searchOf(page)).toBe('');
       // 貸出日の欄を直すと、誤りの文は消える
@@ -694,6 +700,17 @@ test.describe('S-10 貸出履歴（PC）', () => {
       await button(page, '検索').click();
       await expectSearch(page, '?lentFrom=2026-11-30&lentTo=2026-12-01');
       await expectReloaded(page, mock);
+    });
+
+    test('貸出日の期間の誤りの文は、始めの欄を直しても消える', async ({ page }) => {
+      const mock = await open(page);
+      await lentFromBox(page).fill('2026-11-30');
+      await lentToBox(page).fill('2026-10-01');
+      await button(page, '検索').click();
+      await expect(page.getByText(MSG.lentRange)).toBeVisible();
+      await lentFromBox(page).fill('2026-09-01');
+      await expect(page.getByText(MSG.lentRange)).toHaveCount(0);
+      await expectNotReloaded(page, mock);
     });
 
     test('貸出日の期間の誤りの文は、「条件をクリア」を押すと消える。始めと終わりが同じ日は、誤りにならない', async ({ page }) => {
@@ -729,7 +746,8 @@ test.describe('S-10 貸出履歴（PC）', () => {
       await button(page, '検索').click();
       await expectSearch(page, '');
       await expect(page.getByText(MSG.lentRange)).toHaveCount(0);
-      expect(mock.listQueries.slice(mock.base).every((q) => !q.includes('lentFrom'))).toBe(true);
+      // 条件にしないので、読み直さない（D-01 を呼ばない）
+      await expectNotReloaded(page, mock);
     });
 
     test('管理番号・借用者の欄は、100文字までしか入れられない', async ({ page }) => {
@@ -846,7 +864,7 @@ test.describe('S-10 貸出履歴（PC）', () => {
     test('開く：名前は「貸出履歴の修正」。管理番号は表示のみ。借用者は氏名だけ。貸出日・返却予定日・返却日・メモは、その行の値', async ({ page }) => {
       await open(page, [item({ memo: 'メモです' }), returnedItem()]);
       const dlg = await openEdit(page);
-      await expect(dlg).toContainText('管理番号　E012');
+      await expect(dlg).toContainText(/管理番号\s*E012/);
       await expect(dlg.getByLabel(/^管理番号/)).toHaveCount(0);
       await expect(dlg.getByLabel(/^借用者/)).toHaveValue('山田太郎');
       await expect(dialogField(dlg, '貸出日')).toHaveValue('2026-11-02');
@@ -933,6 +951,14 @@ test.describe('S-10 貸出履歴（PC）', () => {
       await expect(page.getByRole('option', { name: userLabel(USERS[1]), exact: true })).toHaveCount(0);
     });
 
+    test('借用者の欄は、100文字までしか入らない', async ({ page }) => {
+      await open(page);
+      const dlg = await openEdit(page);
+      const input = dlg.getByLabel(/^借用者/);
+      await input.fill('あ'.repeat(101));
+      await expect(input).toHaveValue('あ'.repeat(100));
+    });
+
     test('借用者を変えないとき、欄に残した文字のままなら、そのまま保存できる（メールアドレスなしの氏名だけの最初の値）', async ({ page }) => {
       const mock = await open(page);
       const dlg = await openEdit(page);
@@ -1010,6 +1036,7 @@ test.describe('S-10 貸出履歴（PC）', () => {
       await expect(page.getByTestId('loan-history-table')).toHaveCount(0);
       await expect(button(page, '検索')).toBeDisabled();
       await expect(button(page, '条件をクリア')).toBeDisabled();
+      await expect(statusBox(page)).toHaveAttribute('aria-disabled', 'true');
       held.release();
       await expect(rows(page)).toHaveCount(2);
       await expect(button(page, '検索')).toBeEnabled();
