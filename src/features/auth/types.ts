@@ -19,8 +19,8 @@ export type PasswordTokenVerifyRequest = {
   token: string;
 };
 
-/** リンクの用途（Server の PasswordLinkPurpose）。REGISTER（ユーザ登録）のときだけ、S-03 の見出しが「パスワードの設定」になる */
-export type PasswordLinkPurpose = 'RESET' | 'REGISTER' | 'LOCK';
+/** リンクの用途（Server の PasswordLinkPurpose）。REGISTER（ユーザ登録）と RESEND（総務が送る）のとき、S-03 の見出しが「パスワードの設定」になる */
+export type PasswordLinkPurpose = 'RESET' | 'REGISTER' | 'LOCK' | 'RESEND';
 
 /** A-05 合言葉の確認が返す値（詳細設計 auth/A-05_合言葉の確認.md の3.1） */
 export type PasswordTokenVerifyResponse = {
