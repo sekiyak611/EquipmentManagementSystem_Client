@@ -57,6 +57,11 @@ test('ユーザ登録のリンク（REGISTER）：見出しが「パスワード
   await expect(page.getByRole('heading', { name: 'パスワードの再設定' })).toBeVisible();
 });
 
+test('総務が送ったリンク（RESEND）：見出しが「パスワードの設定」', async ({ page, request }) => {
+  await openLink(page, request, 'RESEND');
+  await expect(page.getByRole('heading', { name: 'パスワードの設定', exact: true })).toBeVisible();
+});
+
 test('横にスクロールしない（スマートフォンの幅でも）', async ({ page, request }) => {
   await openLink(page, request);
   const overflow = await page.evaluate(
