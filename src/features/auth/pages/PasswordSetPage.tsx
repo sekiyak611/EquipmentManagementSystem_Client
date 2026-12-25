@@ -141,7 +141,7 @@ export function PasswordSetPage() {
       <form noValidate onSubmit={(e: FormEvent) => e.preventDefault()}>
         <Stack spacing={2} sx={{ mt: 2 }}>
           <Typography variant="h5" component="h1">
-            {info.purpose === 'REGISTER' ? 'パスワードの設定' : 'パスワードの再設定'}
+            {info.purpose === 'REGISTER' || info.purpose === 'RESEND' ? 'パスワードの設定' : 'パスワードの再設定'}
           </Typography>
           <Typography data-testid="password-set-email">{info.email}</Typography>
           <PasswordField
