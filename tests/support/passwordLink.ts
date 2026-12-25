@@ -5,7 +5,7 @@ import type { APIRequestContext } from '@playwright/test';
 import { DEV_PASSWORD } from './login';
 
 /** リンクの用途（Server の PasswordLinkPurpose） */
-export type PasswordLinkPurpose = 'RESET' | 'REGISTER' | 'LOCK';
+export type PasswordLinkPurpose = 'RESET' | 'REGISTER' | 'LOCK' | 'RESEND';
 
 /** 作ったリンクの値 */
 export type IssuedLink = {
