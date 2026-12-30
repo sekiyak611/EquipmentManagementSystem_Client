@@ -265,7 +265,7 @@ test.describe('S-05 自分の備品：表示', () => {
   test('長い管理番号・モデル名でも、画面が横にスクロールしない', async ({ page }) => {
     await openMine(page, [item(1, { managementNo: 'A'.repeat(60), model: 'X'.repeat(90) })]);
     await expect(page.getByTestId('my-equipment-card')).toBeVisible();
-    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(overflow).toBeLessThanOrEqual(0);
   });
 
@@ -527,12 +527,18 @@ test.describe('S-05 自分の備品：返す', () => {
     await openMine(page, [item(1, { managementNo: 'A'.repeat(60), model: 'X'.repeat(90) })]);
     await page.getByRole('button', { name: '返す' }).click();
     await expect(page.getByRole('dialog', { name: '返す' })).toBeVisible();
-    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(overflow).toBeLessThanOrEqual(0);
     const dialogOverflow = await page
       .getByRole('dialog', { name: '返す' })
       .evaluate((el) => el.scrollWidth - el.clientWidth);
     expect(dialogOverflow).toBeLessThanOrEqual(0);
+    // 本文（DialogContent）は自分で横スクロールするので、ダイアログの外枠だけでは、はみ出しが分からない
+    const contentOverflow = await page
+      .getByRole('dialog', { name: '返す' })
+      .locator('.MuiDialogContent-root')
+      .evaluate((el) => el.scrollWidth - el.clientWidth);
+    expect(contentOverflow).toBeLessThanOrEqual(0);
   });
 });
 
