@@ -454,6 +454,13 @@ async function expectNotReloaded(page: Page, mock: Mock) {
   expect(mock.getCount - mock.base).toBe(0);
 }
 
+// 外枠の位置だけでは、中身のはみ出しが分からない。ダイアログ（見出し・ボタン）と、自分で横スクロールする本文の両方を確かめる
+async function noContentOverflow(dlg: Locator) {
+  for (const area of [dlg, dlg.locator('.MuiDialogContent-root')]) {
+    expect(await area.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+  }
+}
+
 const noOverflow = async (page: Page) => {
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(0);
@@ -2133,7 +2140,7 @@ test.describe('S-08 備品詳細：画面の大きさ（スマートフォンと
   });
 
   test('貸出を登録を押すと、ダイアログが画面の幅に収まって開く（横にスクロールしない）。ボタンの高さは 44px 以上', async ({ page }) => {
-    await open(page, inStock());
+    await open(page, inStock({ managementNo: 'A'.repeat(60) }));
     await button(page, '貸出を登録').click();
     const dlg = dialog(page);
     await expect(dlg).toBeVisible();
@@ -2141,6 +2148,7 @@ test.describe('S-08 備品詳細：画面の大きさ（スマートフォンと
     const box = await dlg.boundingBox();
     expect(box!.x).toBeGreaterThanOrEqual(0);
     expect(box!.x + box!.width).toBeLessThanOrEqual(viewport!.width);
+    await noContentOverflow(dlg);
     for (const name of ['キャンセル', '貸出を登録']) {
       const b = await dlg.getByRole('button', { name, exact: true }).boundingBox();
       expect(b?.height ?? 0, name).toBeGreaterThanOrEqual(44);
@@ -2149,13 +2157,14 @@ test.describe('S-08 備品詳細：画面の大きさ（スマートフォンと
   });
 
   test('返却を登録を押すと、ダイアログが画面の幅に収まって開く。ボタンの高さは 44px 以上', async ({ page }) => {
-    await open(page);
+    await open(page, detail({ managementNo: 'A'.repeat(60) }));
     await button(page, '返却を登録').click();
     const dlg = dialog(page);
     await expect(dlg).toBeVisible();
     const viewport = page.viewportSize();
     const box = await dlg.boundingBox();
     expect(box!.x + box!.width).toBeLessThanOrEqual(viewport!.width);
+    await noContentOverflow(dlg);
     for (const name of ['キャンセル', '返却を登録']) {
       const b = await dlg.getByRole('button', { name, exact: true }).boundingBox();
       expect(b?.height ?? 0, name).toBeGreaterThanOrEqual(44);
@@ -2181,5 +2190,6 @@ test.describe('S-08 備品詳細：画面の大きさ（スマートフォンと
     const viewport = page.viewportSize();
     const box = await dlg.boundingBox();
     expect(box!.x + box!.width).toBeLessThanOrEqual(viewport!.width);
+    await noContentOverflow(dlg);
   });
 });
