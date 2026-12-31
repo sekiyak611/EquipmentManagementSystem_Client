@@ -199,3 +199,13 @@ export type LoanHistoryUpdateRequest = {
 
 /** D-02 が返す、直した貸出履歴の1件（C-07・C-08 と同じ形。version は含まない） */
 export type LoanHistoryUpdateResponse = EquipmentLoanResponse;
+
+/** E-02 確認日の CSV 取り込みの結果（詳細設計 E-02 の3章） */
+export type ConfirmationUploadResponse = {
+  /** 最終確認日を更新した件数 */
+  updatedCount: number;
+  /** 確認日が空だった件数 */
+  blankCount: number;
+  /** 古い日付だったので更新しなかった件数 */
+  olderCount: number;
+};

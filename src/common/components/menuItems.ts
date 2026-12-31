@@ -21,6 +21,7 @@ export const MENU_ITEMS: MenuItemDef[] = [
   // 社員全員が使う画面。権限項目は要らない（S-07 の10章 No.19）
   { label: '備品一覧', path: '/equipment', permission: null },
   { label: '貸出履歴', path: '/loans', permission: 'LOAN_HISTORY_VIEW' },
+  { label: '最終確認日の一括更新', path: '/equipment/confirm', permission: 'CONFIRM_CSV' },
   { label: '種別管理', path: '/categories', permission: 'CATEGORY_MANAGE' },
   { label: '権限一覧', path: '/roles', permission: 'PERMISSION_VIEW' },
 ];
