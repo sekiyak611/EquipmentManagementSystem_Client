@@ -5,7 +5,7 @@ import { useState } from 'react';
 import Button from '@mui/material/Button';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
-import { ApiError, apiGet, apiPost } from '../common/api/client';
+import { ApiError, apiDownload, apiGet, apiPost } from '../common/api/client';
 import { ConfirmDialog } from '../common/components/ConfirmDialog';
 import { useMessage } from '../common/components/MessageProvider';
 import { SubmitButton } from '../common/components/SubmitButton';
@@ -58,6 +58,19 @@ export function ComponentSamplePage() {
           onClick={() => apiGet('/api/me/loans').then(() => setResult('成功'), showStatus)}
         >
           ログインが必要なAPI
+        </Button>
+        <Button
+          variant="outlined"
+          // E-01 のテンプレート。ファイル名と、中身の先頭の3バイト（BOM）を出して、受け取れたかを確かめる。
+          // 失敗は、サーバーの文を読めたかも確かめるので、message も出す
+          onClick={() =>
+            apiDownload('/api/confirmation-csv/template').then(async ({ blob, fileName }) => {
+              const head = Array.from(new Uint8Array(await blob.slice(0, 3).arrayBuffer()));
+              setResult(`ファイル=${fileName} 先頭=${head.map((b) => b.toString(16)).join(' ')}`);
+            }, (e: unknown) => setResult(e instanceof ApiError ? `エラー ${e.status} ${e.message}` : String(e)))
+          }
+        >
+          ファイルを受け取る
         </Button>
       </Stack>
       <Typography data-testid="api-result">{result}</Typography>
