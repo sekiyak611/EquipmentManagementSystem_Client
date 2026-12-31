@@ -10,3 +10,5 @@ src/features/equipment/management/pages/EquipmentDetailPage.tsx tests/equipment/
 src/features/equipment/management/pages/EquipmentFormPage.tsx tests/equipment/management/equipment-form.spec.ts tests/equipment/management/equipment-detail.spec.ts
 # 貸出履歴の画面：自分のテスト（loan-history.spec.ts）と、詳細の画面のテストが、「すべての履歴を見る」で移り、見出しと呼び出しを確かめる。
 src/features/equipment/management/pages/LoanHistoryPage.tsx tests/equipment/management/loan-history.spec.ts tests/equipment/management/equipment-detail.spec.ts
+# 権限一覧の画面
+src/features/role/pages/RoleListPage.tsx tests/role/role-list.spec.ts
