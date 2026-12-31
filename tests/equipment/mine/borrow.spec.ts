@@ -392,13 +392,17 @@ test.describe('S-06 備品を借りる：表示', () => {
         resolution: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'.repeat(3),
       }),
     ]);
-    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(overflow).toBeLessThanOrEqual(0);
     const dialog = await openDialog(page, longNo);
-    const pageOverflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    const pageOverflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(pageOverflow).toBeLessThanOrEqual(0);
     const dialogOverflow = await dialog.evaluate((el) => el.scrollWidth - el.clientWidth);
     expect(dialogOverflow).toBeLessThanOrEqual(0);
+    // 本文（DialogContent）は自分で横スクロールするので、ダイアログの外枠だけでは、はみ出しが分からない
+    const contentOverflow = await dialog.locator('.MuiDialogContent-root')
+      .evaluate((el) => el.scrollWidth - el.clientWidth);
+    expect(contentOverflow).toBeLessThanOrEqual(0);
   });
 
   test('スマートフォンでは「借りる」「さらに表示」が横いっぱいで、PC では並べ方が違う。ボタンの高さは44px以上（「戻る」「さらに表示」「キャンセル」「ダイアログの借りる」も）', async ({ page }, testInfo) => {
