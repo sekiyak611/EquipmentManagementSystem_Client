@@ -1,5 +1,5 @@
 // APIを呼ぶ部品（詳細設計 common.md 11.3、API設計 2章）。
-// 各機能の api.ts から apiGet・apiPost・apiPut・apiDelete を使う。
+// 各機能の api.ts から apiGet・apiPost・apiPut・apiDelete を使う。ファイルを受け取るときは apiDownload。
 
 /** 返す値の errors の1件（API設計 2.4） */
 export type ErrorItem = {
@@ -102,7 +102,8 @@ export type RequestOptions = {
   redirectOnUnauthorized?: boolean;
 };
 
-async function request<T>(method: string, path: string, body?: unknown, options?: RequestOptions): Promise<T> {
+/** 合言葉を用意してから呼び出す。つながらなければ、status 0 の ApiError を投げる */
+async function send(method: string, path: string, body?: unknown): Promise<Response> {
   const headers: Record<string, string> = { Accept: 'application/json' };
   // GET も、合言葉を受け取る間は待つ（合言葉は、POST・PUT・DELETE のときだけ付ける）
   const token = await ensureXsrfToken();
@@ -118,32 +119,87 @@ async function request<T>(method: string, path: string, body?: unknown, options?
     payload = JSON.stringify(body);
   }
 
-  let response: Response;
   try {
-    response = await fetch(path, { method, headers, body: payload, credentials: 'same-origin' });
+    return await fetch(path, { method, headers, body: payload, credentials: 'same-origin' });
   } catch {
     // つながらない（スマートフォンが圏外、サーバーが止まっている、など）。status は 0 にする
     throw new ApiError(0, UNREADABLE_MESSAGE, null);
   }
+}
 
-  let json: ApiResponse<T> | null = null;
+/** 返す値の形（API設計 2.4）として読む。JSON でなければ null */
+async function readApiResponse<T>(response: Response): Promise<ApiResponse<T> | null> {
   try {
-    json = (await response.json()) as ApiResponse<T>;
+    const json = (await response.json()) as ApiResponse<T>;
+    return json && typeof json.status === 'number' ? json : null;
   } catch {
-    json = null;
+    return null;
   }
+}
+
+/** 失敗した答えから、投げる ApiError を作る。json が null なのは、JSON でない答え（サーバーが止まっていて、Vite が 502 などを返した、など） */
+function toApiError(response: Response, json: ApiResponse<unknown> | null): ApiError {
+  return json
+    ? new ApiError(json.status, json.message, json.errors)
+    : new ApiError(response.status, UNREADABLE_MESSAGE, null);
+}
+
+async function request<T>(method: string, path: string, body?: unknown, options?: RequestOptions): Promise<T> {
+  const response = await send(method, path, body);
+  const json = await readApiResponse<T>(response);
 
   if (response.status === 401 && options?.redirectOnUnauthorized !== false) {
     unauthorizedHandler();
   }
-  if (!json || typeof json.status !== 'number') {
-    // JSON でない答え（サーバーが止まっていて、Vite が 502 などを返した、など）
-    throw new ApiError(response.status, UNREADABLE_MESSAGE, null);
-  }
-  if (!response.ok) {
-    throw new ApiError(json.status, json.message, json.errors);
+  if (!json || !response.ok) {
+    throw toApiError(response, json);
   }
   return json.data;
+}
+
+/** 受け取ったファイル */
+export type DownloadedFile = {
+  /** ファイルの中身（バイトのまま。先頭の BOM も残る） */
+  blob: Blob;
+  /** サーバーが決めたファイル名 */
+  fileName: string;
+};
+
+/** 見出し Content-Disposition から、ファイル名を読む。日本語の名前は filename*=UTF-8''… に入っている */
+function readFileName(disposition: string | null): string {
+  const encoded = /filename\*\s*=\s*UTF-8''([^;]+)/i.exec(disposition ?? '');
+  if (encoded) {
+    try {
+      return decodeURIComponent(encoded[1].trim());
+    } catch {
+      // 戻せない形のときは、下の filename= を使う
+    }
+  }
+  const plain = /filename\s*=\s*"([^"]*)"/i.exec(disposition ?? '');
+  return plain?.[1] || 'download';
+}
+
+/**
+ * ファイルを受け取る（GET。API が JSON ではなくファイルそのものを返すとき。API設計 2.6、詳細設計 common.md 11.3）。
+ * 失敗は、ほかの呼び出しと同じく ApiError を投げる（401 はログイン画面に移す）。ファイルの保存は、呼んだ画面がする
+ */
+export async function apiDownload(path: string): Promise<DownloadedFile> {
+  const response = await send('GET', path);
+  if (!response.ok) {
+    const json = await readApiResponse(response);
+    if (response.status === 401) {
+      unauthorizedHandler();
+    }
+    throw toApiError(response, json);
+  }
+  let blob: Blob;
+  try {
+    blob = await response.blob();
+  } catch {
+    // 本文を受け取る途中で切れた
+    throw new ApiError(0, UNREADABLE_MESSAGE, null);
+  }
+  return { blob, fileName: readFileName(response.headers.get('Content-Disposition')) };
 }
 
 /** 読む（GET） */
