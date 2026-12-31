@@ -13,4 +13,6 @@ src/features/equipment/management/pages/LoanHistoryPage.tsx tests/equipment/mana
 # 最終確認日の一括更新の画面
 src/features/equipment/management/pages/ConfirmationUpdatePage.tsx tests/equipment/management/confirmation-update.spec.ts
 # 権限一覧の画面
-src/features/role/pages/RoleListPage.tsx tests/role/role-list.spec.ts
+src/features/role/pages/RoleListPage.tsx tests/role/role-list.spec.ts tests/role/role-form.spec.ts
+# 権限登録・編集の画面
+src/features/role/pages/RoleFormPage.tsx tests/role/role-form.spec.ts tests/role/role-list.spec.ts

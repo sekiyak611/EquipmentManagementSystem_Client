@@ -15,3 +15,34 @@ export type RoleResponse = {
   /** 割り当てている人数（削除されていないユーザ） */
   userCount: number;
 };
+
+/** 権限項目の1件（H-06 の data の1件） */
+export type PermissionResponse = {
+  code: string;
+  name: string;
+  /** 区分（備品／貸出／確認／ユーザ・権限） */
+  group: string;
+};
+
+/** 権限1つ（H-02・H-04 の data） */
+export type RoleDetailResponse = {
+  id: number;
+  name: string;
+  /** 含んでいる権限項目のコード */
+  permissionCodes: string[];
+  /** 変える（H-04）ときに送り返す番号 */
+  version: number;
+};
+
+/** H-03 で送る値 */
+export type RoleCreateRequest = {
+  name: string;
+  permissionCodes: string[];
+};
+
+/** H-04 で送る値 */
+export type RoleUpdateRequest = {
+  name: string;
+  permissionCodes: string[];
+  version: number;
+};
