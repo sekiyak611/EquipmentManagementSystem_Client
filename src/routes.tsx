@@ -17,6 +17,7 @@ import { EquipmentListPage } from './features/equipment/management/pages/Equipme
 import { LoanHistoryPage } from './features/equipment/management/pages/LoanHistoryPage';
 import { BorrowPage } from './features/equipment/mine/pages/BorrowPage';
 import { MyEquipmentPage } from './features/equipment/mine/pages/MyEquipmentPage';
+import { RoleFormPage } from './features/role/pages/RoleFormPage';
 import { RoleListPage } from './features/role/pages/RoleListPage';
 
 /** 開発とテストのときだけ開ける画面（npm run build で組み立てた画面には入らない。common.md 11.7） */
@@ -64,6 +65,8 @@ export const routes: RouteObject[] = [
               { path: 'loans', Component: LoanHistoryPage },
               { path: 'equipment/confirm', Component: ConfirmationUpdatePage },
               { path: 'roles', Component: RoleListPage },
+              { path: 'roles/new', Component: RoleFormPage },
+              { path: 'roles/:id/edit', Component: RoleFormPage },
             ],
           },
           ...devRoutes,
