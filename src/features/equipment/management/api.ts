@@ -1,9 +1,10 @@
 // management の API の呼び出し（詳細設計 equipment/management/S-07_備品一覧.md 7章）
-import { apiDelete, apiGet, apiPost, apiPut } from '../../../common/api/client';
+import { apiDelete, apiDownload, apiGet, apiPost, apiPut, type DownloadedFile } from '../../../common/api/client';
 import { toSearchParams as toLoanHistoryQuery, type LoanHistoryConditions } from './components/loanHistoryConditions';
 import { toApiQuery, type SearchConditions } from './components/searchConditions';
 import type {
   CategoryOptionResponse,
+  ConfirmationUploadResponse,
   DeleteWarningResponse,
   EquipmentCreateRequest,
   EquipmentDetailResponse,
@@ -91,4 +92,16 @@ export function updateLoanHistory(id: number, request: LoanHistoryUpdateRequest)
 /** D-03 貸出履歴を取り消す（S-10。返す値はない） */
 export function deleteLoanHistory(id: number): Promise<null> {
   return apiDelete<null>(`/api/loans/${id}`);
+}
+
+/** E-01 確認日を書き込むためのテンプレート（CSV）を受け取る（S-11） */
+export function getConfirmationTemplate(): Promise<DownloadedFile> {
+  return apiDownload('/api/confirmation-csv/template');
+}
+
+/** E-02 確認日を入れた CSV を送って、最終確認日をまとめて更新する（S-11）。行のエラーは ApiError の errors に入る */
+export function updateConfirmationsByCsv(file: File): Promise<ConfirmationUploadResponse> {
+  const form = new FormData();
+  form.append('file', file);
+  return apiPost<ConfirmationUploadResponse>('/api/confirmation-csv', form);
 }
