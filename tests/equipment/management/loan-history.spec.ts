@@ -393,6 +393,13 @@ async function expectReloaded(page: Page, mock: Mock, times = 1) {
   await expect(loading(page)).toHaveCount(0);
 }
 
+// 外枠の位置だけでは、中身のはみ出しが分からない。ダイアログ（見出し・ボタン）と、自分で横スクロールする本文の両方を確かめる
+async function noContentOverflow(dlg: Locator) {
+  for (const area of [dlg, dlg.locator('.MuiDialogContent-root')]) {
+    expect(await area.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+  }
+}
+
 const noOverflow = async (page: Page) => {
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(0);
@@ -1695,12 +1702,14 @@ test.describe('S-10 貸出履歴：画面の大きさ（スマートフォンと
   });
 
   test('修正のダイアログ：画面の幅に収まって開く（横にスクロールしない）。ボタンの高さは 44px 以上。スマートフォンでは、すべての欄を1列に縦に並べる。PC では、貸出日と返却予定日、返却日とメモを1行に2つ並べる', async ({ page }) => {
-    await open(page);
-    const dlg = await openEdit(page);
+    const longNo = 'A'.repeat(60);
+    await open(page, [item({ managementNo: longNo })]);
+    const dlg = await openEdit(page, longNo);
     const viewport = page.viewportSize()!;
     const box = await dlg.boundingBox();
     expect(box!.x).toBeGreaterThanOrEqual(0);
     expect(box!.x + box!.width).toBeLessThanOrEqual(viewport.width);
+    await noContentOverflow(dlg);
     for (const name of ['キャンセル', '保存する']) {
       const b = await dlg.getByRole('button', { name, exact: true }).boundingBox();
       expect(b?.height ?? 0, name).toBeGreaterThanOrEqual(44);
@@ -1735,6 +1744,7 @@ test.describe('S-10 貸出履歴：画面の大きさ（スマートフォンと
     await expect(dialogField(dlg, '貸出日')).toHaveAccessibleDescription(MSG.lentOnInvalid);
     const box = await dlg.boundingBox();
     expect(box!.x + box!.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+    await noContentOverflow(dlg);
     await noOverflow(page);
   });
 
@@ -1746,6 +1756,7 @@ test.describe('S-10 貸出履歴：画面の大きさ（スマートフォンと
     await expect(dlg.getByRole('alert')).toHaveText(MSG.overlap);
     const box = await dlg.boundingBox();
     expect(box!.x + box!.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+    await noContentOverflow(dlg);
     await noOverflow(page);
   });
 
@@ -1755,6 +1766,7 @@ test.describe('S-10 貸出履歴：画面の大きさ（スマートフォンと
     const box = await dlg.boundingBox();
     expect(box!.x).toBeGreaterThanOrEqual(0);
     expect(box!.x + box!.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+    await noContentOverflow(dlg);
     await noOverflow(page);
   });
 
