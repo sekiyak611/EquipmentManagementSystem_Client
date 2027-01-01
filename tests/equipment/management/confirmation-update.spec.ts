@@ -157,7 +157,8 @@ test.describe('S-11 最終確認日の一括更新', () => {
       const names = await links.allInnerTexts();
       const at = names.indexOf('最終確認日の一括更新');
       expect(names[at - 1]).toBe('貸出履歴');
-      expect(names[at + 1]).toBe('種別管理');
+      expect(names[at + 1]).toBe('催促履歴');
+      expect(names[at + 2]).toBe('種別管理');
 
       await links.filter({ hasText: '最終確認日の一括更新' }).click();
 
