@@ -1702,7 +1702,8 @@ test.describe('S-10 貸出履歴：画面の大きさ（スマートフォンと
   });
 
   test('修正のダイアログ：画面の幅に収まって開く（横にスクロールしない）。ボタンの高さは 44px 以上。スマートフォンでは、すべての欄を1列に縦に並べる。PC では、貸出日と返却予定日、返却日とメモを1行に2つ並べる', async ({ page }) => {
-    const longNo = 'A'.repeat(60);
+    // 幅の広い文字にする。A では、折り返しがなくても PC のダイアログの本文に収まってしまう
+    const longNo = 'W'.repeat(60);
     await open(page, [item({ managementNo: longNo })]);
     const dlg = await openEdit(page, longNo);
     const viewport = page.viewportSize()!;
