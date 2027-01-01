@@ -27,4 +27,5 @@ export const MENU_ITEMS: MenuItemDef[] = [
   { label: '権限一覧', path: '/roles', permission: 'PERMISSION_VIEW' },
   { label: 'ユーザの一括登録（移行）', path: '/users/import', permission: 'USER_CREATE' },
   { label: '備品の一括登録（移行）', path: '/equipment/import', permission: 'EQUIPMENT_CREATE' },
+  { label: '今貸出中の情報の一括登録（移行）', path: '/loans/import', permission: 'LOAN_MANAGE' },
 ];

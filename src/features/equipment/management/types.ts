@@ -215,3 +215,9 @@ export type EquipmentImportResponse = {
   /** 登録した件数 */
   createdCount: number;
 };
+
+/** I-03 今貸出中の情報のCSVを取り込む：返す値（詳細設計 I-03 の3章） */
+export type LoanImportResponse = {
+  /** 登録した件数 */
+  createdCount: number;
+};
