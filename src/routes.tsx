@@ -20,6 +20,7 @@ import { MyEquipmentPage } from './features/equipment/mine/pages/MyEquipmentPage
 import { ReminderHistoryPage } from './features/equipment/reminder/pages/ReminderHistoryPage';
 import { RoleFormPage } from './features/role/pages/RoleFormPage';
 import { RoleListPage } from './features/role/pages/RoleListPage';
+import { UserImportPage } from './features/user/pages/UserImportPage';
 
 /** 開発とテストのときだけ開ける画面（npm run build で組み立てた画面には入らない。common.md 11.7） */
 const devRoutes: RouteObject[] = import.meta.env.DEV
@@ -69,6 +70,7 @@ export const routes: RouteObject[] = [
               { path: 'roles', Component: RoleListPage },
               { path: 'roles/new', Component: RoleFormPage },
               { path: 'roles/:id/edit', Component: RoleFormPage },
+              { path: 'users/import', Component: UserImportPage },
             ],
           },
           ...devRoutes,

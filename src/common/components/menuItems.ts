@@ -25,4 +25,5 @@ export const MENU_ITEMS: MenuItemDef[] = [
   { label: '催促履歴', path: '/reminders', permission: 'REMINDER_LOG_VIEW' },
   { label: '種別管理', path: '/categories', permission: 'CATEGORY_MANAGE' },
   { label: '権限一覧', path: '/roles', permission: 'PERMISSION_VIEW' },
+  { label: 'ユーザの一括登録（移行）', path: '/users/import', permission: 'USER_CREATE' },
 ];
