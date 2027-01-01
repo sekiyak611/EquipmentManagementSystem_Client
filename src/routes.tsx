@@ -13,6 +13,7 @@ import { CategoryListPage } from './features/equipment/category/pages/CategoryLi
 import { ConfirmationUpdatePage } from './features/equipment/management/pages/ConfirmationUpdatePage';
 import { EquipmentDetailPage } from './features/equipment/management/pages/EquipmentDetailPage';
 import { EquipmentFormPage } from './features/equipment/management/pages/EquipmentFormPage';
+import { EquipmentImportPage } from './features/equipment/management/pages/EquipmentImportPage';
 import { EquipmentListPage } from './features/equipment/management/pages/EquipmentListPage';
 import { LoanHistoryPage } from './features/equipment/management/pages/LoanHistoryPage';
 import { BorrowPage } from './features/equipment/mine/pages/BorrowPage';
@@ -71,6 +72,7 @@ export const routes: RouteObject[] = [
               { path: 'roles/new', Component: RoleFormPage },
               { path: 'roles/:id/edit', Component: RoleFormPage },
               { path: 'users/import', Component: UserImportPage },
+              { path: 'equipment/import', Component: EquipmentImportPage },
             ],
           },
           ...devRoutes,

@@ -209,3 +209,9 @@ export type ConfirmationUploadResponse = {
   /** 古い日付だったので更新しなかった件数 */
   olderCount: number;
 };
+
+/** I-02 備品のCSVを取り込む：返す値（詳細設計 I-02 の3章） */
+export type EquipmentImportResponse = {
+  /** 登録した件数 */
+  createdCount: number;
+};

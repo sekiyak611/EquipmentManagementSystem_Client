@@ -20,3 +20,5 @@ src/features/role/pages/RoleFormPage.tsx tests/role/role-form.spec.ts tests/role
 src/features/equipment/reminder/pages/ReminderHistoryPage.tsx tests/equipment/reminder/reminder-history.spec.ts
 # ユーザの一括登録の画面（テストは単体テストの工程で足す）
 src/features/user/pages/UserImportPage.tsx tests/user/user-import.spec.ts
+# 備品の一括登録の画面（テストは単体テストの工程で足す）
+src/features/equipment/management/pages/EquipmentImportPage.tsx tests/equipment/management/equipment-import.spec.ts
