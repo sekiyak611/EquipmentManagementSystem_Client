@@ -17,6 +17,7 @@ import { EquipmentListPage } from './features/equipment/management/pages/Equipme
 import { LoanHistoryPage } from './features/equipment/management/pages/LoanHistoryPage';
 import { BorrowPage } from './features/equipment/mine/pages/BorrowPage';
 import { MyEquipmentPage } from './features/equipment/mine/pages/MyEquipmentPage';
+import { ReminderHistoryPage } from './features/equipment/reminder/pages/ReminderHistoryPage';
 import { RoleFormPage } from './features/role/pages/RoleFormPage';
 import { RoleListPage } from './features/role/pages/RoleListPage';
 
@@ -64,6 +65,7 @@ export const routes: RouteObject[] = [
               { path: 'equipment/:id/edit', Component: EquipmentFormPage },
               { path: 'loans', Component: LoanHistoryPage },
               { path: 'equipment/confirm', Component: ConfirmationUpdatePage },
+              { path: 'reminders', Component: ReminderHistoryPage },
               { path: 'roles', Component: RoleListPage },
               { path: 'roles/new', Component: RoleFormPage },
               { path: 'roles/:id/edit', Component: RoleFormPage },

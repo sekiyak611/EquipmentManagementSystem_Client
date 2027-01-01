@@ -22,6 +22,7 @@ export const MENU_ITEMS: MenuItemDef[] = [
   { label: '備品一覧', path: '/equipment', permission: null },
   { label: '貸出履歴', path: '/loans', permission: 'LOAN_HISTORY_VIEW' },
   { label: '最終確認日の一括更新', path: '/equipment/confirm', permission: 'CONFIRM_CSV' },
+  { label: '催促履歴', path: '/reminders', permission: 'REMINDER_LOG_VIEW' },
   { label: '種別管理', path: '/categories', permission: 'CATEGORY_MANAGE' },
   { label: '権限一覧', path: '/roles', permission: 'PERMISSION_VIEW' },
 ];
