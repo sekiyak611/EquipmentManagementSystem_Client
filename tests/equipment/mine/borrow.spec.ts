@@ -383,7 +383,8 @@ test.describe('S-06 備品を借りる：表示', () => {
   });
 
   test('長い管理番号（30文字）・モデル名・仕様でも、画面とダイアログが横にあふれない', async ({ page }) => {
-    const longNo = 'A'.repeat(30);
+    // 30文字（上限）でも、幅の広い文字なら、折り返しがないとダイアログからはみ出す（A では収まってしまう）
+    const longNo = 'W'.repeat(30);
     await openBorrow(page, [
       equip(1, {
         managementNo: longNo,
