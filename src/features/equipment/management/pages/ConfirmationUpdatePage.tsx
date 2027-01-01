@@ -7,6 +7,7 @@ import Typography from '@mui/material/Typography';
 import { ApiError } from '../../../../common/api/client';
 import { useAuth } from '../../../../common/auth/AuthProvider';
 import { hasPermission } from '../../../../common/auth/permissions';
+import { checkCsvFile } from '../../../../common/components/csvFile';
 import { ErrorPage } from '../../../../common/components/ErrorPage';
 import { useMessage } from '../../../../common/components/MessageProvider';
 import { SubmitButton } from '../../../../common/components/SubmitButton';
@@ -16,9 +17,6 @@ import { ConfirmationResult, type ConfirmationResultValue } from '../components/
 /** 権限項目（データ設計 5.3）。CONFIRM_CSV：最終確認日をCSVで一括更新する */
 const CONFIRM_CSV = 'CONFIRM_CSV';
 
-/** ファイルの大きさの上限（画面設計 14章の 1MB。サーバーの app.csv-max-size と同じ。ちょうどは通る） */
-const MAX_FILE_BYTES = 1024 * 1024;
-
 export function ConfirmationUpdatePage() {
   const { me } = useAuth();
   if (!hasPermission(me, CONFIRM_CSV)) {
@@ -26,23 +24,6 @@ export function ConfirmationUpdatePage() {
     return <ErrorPage kind="forbidden" />;
   }
   return <ConfirmationUpdate />;
-}
-
-/**
- * 送る前のファイルの確かめ（4章の1〜3）。上から順に確かめ、最初の1つの文を返す。誤りがなければ null。
- * 大きすぎるファイルは、サーバーの答えが届かないことがあるので、画面でも確かめる。中身はサーバーが確かめる
- */
-function checkFile(file: File | null): string | null {
-  if (file === null) {
-    return 'ファイルを選んでください';
-  }
-  if (!file.name.toLowerCase().endsWith('.csv')) {
-    return 'CSVファイルを選んでください';
-  }
-  if (file.size > MAX_FILE_BYTES) {
-    return 'ファイルが大きすぎます（1MBまで）';
-  }
-  return null;
 }
 
 /** ブラウザに、受け取ったファイルを保存させる */
@@ -90,7 +71,7 @@ function ConfirmationUpdate() {
   const handleUpload = async () => {
     message.clear();
     setFileError(null);
-    const problem = checkFile(file);
+    const problem = checkCsvFile(file);
     if (file === null || problem !== null) {
       // まだ送っていないので、選んだファイルも前の結果も残す
       setFileError(problem);
