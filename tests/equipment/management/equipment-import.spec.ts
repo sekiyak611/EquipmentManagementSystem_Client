@@ -486,13 +486,14 @@ test.describe('S-20 備品の一括登録（移行）', () => {
       const wait = held(successReply(2));
       const calls = await mockImport(page, wait.reply);
 
-      await upload(page, 'b.csv', csv());
+      await choose(page, 'b.csv', csv());
+      // 待たずに2回押しても、1回だけ送る
+      await uploadButton(page).dblclick();
 
       await expect(uploadButton(page)).toBeDisabled();
       await expect(fileInput(page)).toBeDisabled();
       await expect(page.getByRole('dialog')).toHaveCount(0);
       await expectNoResult(page);
-      await uploadButton(page).click({ force: true });
       wait.release();
       await expectSuccess(page, 2);
       await expect(uploadButton(page)).toBeEnabled();
