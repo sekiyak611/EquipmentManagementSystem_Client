@@ -16,3 +16,5 @@ src/features/equipment/management/pages/ConfirmationUpdatePage.tsx tests/equipme
 src/features/role/pages/RoleListPage.tsx tests/role/role-list.spec.ts tests/role/role-form.spec.ts
 # 権限登録・編集の画面
 src/features/role/pages/RoleFormPage.tsx tests/role/role-form.spec.ts tests/role/role-list.spec.ts
+# 催促履歴の画面
+src/features/equipment/reminder/pages/ReminderHistoryPage.tsx tests/equipment/reminder/reminder-history.spec.ts
