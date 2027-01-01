@@ -8,6 +8,7 @@ import type {
   DeleteWarningResponse,
   EquipmentCreateRequest,
   EquipmentDetailResponse,
+  EquipmentImportResponse,
   EquipmentListResponse,
   EquipmentLoanRequest,
   EquipmentLoanResponse,
@@ -104,4 +105,11 @@ export function updateConfirmationsByCsv(file: File): Promise<ConfirmationUpload
   const form = new FormData();
   form.append('file', file);
   return apiPost<ConfirmationUploadResponse>('/api/confirmation-csv', form);
+}
+
+/** I-02 備品のCSVを取り込む（S-20）。ファイルは multipart/form-data の file で送る。行のエラーは ApiError の errors に入る */
+export function createEquipmentByCsv(file: File): Promise<EquipmentImportResponse> {
+  const form = new FormData();
+  form.append('file', file);
+  return apiPost<EquipmentImportResponse>('/api/imports/equipment', form);
 }
