@@ -56,3 +56,19 @@ export function todayInJapanIso(now: Date = new Date()): string {
   const japan = new Date(now.getTime() + 9 * 60 * 60 * 1000);
   return japan.toISOString().slice(0, 10);
 }
+
+/** 日付の入力欄（type="date"）の max に入れる、いちばん後ろの日。年を4桁に限る（詳細設計 common.md 11.2） */
+export const DATE_INPUT_MAX = '9999-12-31';
+
+/** 実在する日付で、年が4桁の `YYYY-MM-DD` か（2026-13-40 などは false） */
+export function isRealIsoDate(value: string): boolean {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!match) {
+    return false;
+  }
+  const [y, m, d] = [Number(match[1]), Number(match[2]), Number(match[3])];
+  // 年が 0〜99 でも、そのままの年として扱う（Date.UTC は 0〜99 を 1900 年代にするため）
+  const date = new Date(Date.UTC(2000, m - 1, d));
+  date.setUTCFullYear(y);
+  return date.getUTCFullYear() === y && date.getUTCMonth() === m - 1 && date.getUTCDate() === d;
+}

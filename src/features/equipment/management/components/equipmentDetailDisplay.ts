@@ -65,9 +65,6 @@ export function equipmentSummaryText(equipment: EquipmentDetailResponse): string
   return `${equipment.managementNo}　${equipment.categoryName}${makerModel ? `　${makerModel}` : ''}`;
 }
 
-/** 日付の入力欄が受け取れる、いちばん後ろの日（年は4桁。4章） */
-export const DATE_INPUT_MAX = '9999-12-31';
-
 /** `YYYY-MM-DD` の形か */
 export function isIsoDate(value: string): boolean {
   return /^\d{4}-\d{2}-\d{2}$/.test(value);
