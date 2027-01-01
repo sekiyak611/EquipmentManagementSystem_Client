@@ -7,7 +7,7 @@ import MenuItem from '@mui/material/MenuItem';
 import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
-import { DATE_INPUT_MAX } from './equipmentDetailDisplay';
+import { DATE_INPUT_MAX } from '../../../../common/format/format';
 import {
   KEYWORD_MAX_LENGTH,
   RETURN_STATUS_LABEL,

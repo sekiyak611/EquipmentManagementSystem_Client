@@ -13,11 +13,11 @@ import Typography from '@mui/material/Typography';
 import { ApiError } from '../../../../common/api/client';
 import { useMessage } from '../../../../common/components/MessageProvider';
 import { SubmitButton } from '../../../../common/components/SubmitButton';
-import { todayInJapanIso } from '../../../../common/format/format';
+import { DATE_INPUT_MAX, todayInJapanIso } from '../../../../common/format/format';
 import { updateLoanHistory } from '../api';
 import type { LoanHistoryItemResponse, UserOptionResponse } from '../types';
 import { BorrowerSelect } from './BorrowerSelect';
-import { DATE_INPUT_MAX, isIsoDate, userOptionLabel } from './equipmentDetailDisplay';
+import { isIsoDate, userOptionLabel } from './equipmentDetailDisplay';
 import {
   NO_LOAN_EDIT_ERRORS,
   hasLoanEditError,

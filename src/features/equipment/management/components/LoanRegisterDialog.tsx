@@ -12,12 +12,11 @@ import Typography from '@mui/material/Typography';
 import { ApiError } from '../../../../common/api/client';
 import { useMessage } from '../../../../common/components/MessageProvider';
 import { SubmitButton } from '../../../../common/components/SubmitButton';
-import { todayInJapanIso } from '../../../../common/format/format';
+import { DATE_INPUT_MAX, todayInJapanIso } from '../../../../common/format/format';
 import { createEquipmentLoan } from '../api';
 import type { EquipmentDetailResponse, EquipmentLoanResponse, UserOptionResponse } from '../types';
 import { BorrowerSelect } from './BorrowerSelect';
 import {
-  DATE_INPUT_MAX,
   dateForMessage,
   equipmentSummaryText,
   isIsoDate,

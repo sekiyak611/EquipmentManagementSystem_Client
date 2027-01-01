@@ -2,6 +2,8 @@
 // 探す条件は、画面のアドレス（URL の ? の後ろ）が持つ。ここに、条件の型・URL との変換・最初の値・日本語の表示名を置く。
 // URL の名前と値は、D-01 のクエリと同じ（managementNo・borrower・lentFrom・lentTo・returnStatus・page）。
 
+import { isRealIsoDate } from '../../../../common/format/format';
+
 export type ReturnStatus = 'ALL' | 'LENT' | 'RETURNED';
 
 /** 探す条件 */
@@ -41,19 +43,6 @@ export const KEYWORD_MAX_LENGTH = 100;
 
 /** page に入れられる桁数（D-01 は int に収まる数だけを受ける。9桁までの整数） */
 const PAGE_PATTERN = /^[1-9]\d{0,8}$/;
-
-/** 実在する日付で、年が4桁の `YYYY-MM-DD` か（2026-13-40 などは false） */
-export function isRealIsoDate(value: string): boolean {
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
-  if (!match) {
-    return false;
-  }
-  const [y, m, d] = [Number(match[1]), Number(match[2]), Number(match[3])];
-  // 年が 0〜99 でも、そのままの年として扱う（Date.UTC は 0〜99 を 1900 年代にするため）
-  const date = new Date(Date.UTC(2000, m - 1, d));
-  date.setUTCFullYear(y);
-  return date.getUTCFullYear() === y && date.getUTCMonth() === m - 1 && date.getUTCDate() === d;
-}
 
 function keywordOf(value: string | null): string {
   const trimmed = (value ?? '').trim();
