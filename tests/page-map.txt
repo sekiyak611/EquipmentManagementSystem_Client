@@ -22,3 +22,5 @@ src/features/equipment/reminder/pages/ReminderHistoryPage.tsx tests/equipment/re
 src/features/user/pages/UserImportPage.tsx tests/user/user-import.spec.ts
 # 備品の一括登録の画面（テストは単体テストの工程で足す）
 src/features/equipment/management/pages/EquipmentImportPage.tsx tests/equipment/management/equipment-import.spec.ts
+# 今貸出中の情報の一括登録の画面（テストは単体テストの工程で足す）
+src/features/equipment/management/pages/LoanImportPage.tsx tests/equipment/management/loan-import.spec.ts

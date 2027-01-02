@@ -18,6 +18,7 @@ import type {
   LoanHistoryListResponse,
   LoanHistoryUpdateRequest,
   LoanHistoryUpdateResponse,
+  LoanImportResponse,
   UserOptionResponse,
 } from './types';
 
@@ -112,4 +113,11 @@ export function createEquipmentByCsv(file: File): Promise<EquipmentImportRespons
   const form = new FormData();
   form.append('file', file);
   return apiPost<EquipmentImportResponse>('/api/imports/equipment', form);
+}
+
+/** I-03 今貸出中の情報のCSVを取り込む（S-21）。ファイルは multipart/form-data の file で送る。行のエラーは ApiError の errors に入る */
+export function createLoansByCsv(file: File): Promise<LoanImportResponse> {
+  const form = new FormData();
+  form.append('file', file);
+  return apiPost<LoanImportResponse>('/api/imports/loans', form);
 }
